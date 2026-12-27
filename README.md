@@ -1,9 +1,9 @@
 ![K-Optimize for Windows x64, open test build](docs/banner.svg)
 
 <p align="center">
-  <strong><a href="https://github.com/jradaic-commits/K-Optimize/releases/download/v1.5.0/K-Optimize-1.5.0-win-x64.zip">Download 1.5.0 for Windows x64</a></strong>
-  &nbsp; · &nbsp; <a href="https://github.com/jradaic-commits/K-Optimize/releases/tag/v1.5.0">Checksums &amp; release notes</a>
-  &nbsp; · &nbsp; <strong><a href="https://github.com/jradaic-commits/K-Optimize/issues/new?template=test-report.yml">Send test feedback</a></strong>
+  <strong><a href="https://github.com/Kalketa/K-Optimize/releases/download/v1.5.0/K-Optimize-1.5.0-win-x64.zip">Download 1.5.0 for Windows x64</a></strong>
+  &nbsp; · &nbsp; <a href="https://github.com/Kalketa/K-Optimize/releases/tag/v1.5.0">Checksums &amp; release notes</a>
+  &nbsp; · &nbsp; <strong><a href="https://github.com/Kalketa/K-Optimize/issues/new?template=test-report.yml">Send test feedback</a></strong>
 </p>
 
 **A free, open-source optimizer for your Windows PC.** Find what slows down everyday work, sign-in, gaming or streaming. See what each change affects, compare real measurements and restore supported settings.
@@ -16,11 +16,11 @@ Portable · MIT license · No paid features, ads, account, telemetry or backgrou
 
 Can you spare a few minutes on a Windows 10 or 11 PC? We especially want reports from laptops, Intel and AMD systems, integrated graphics, multiple GPUs and high-DPI displays. **A successful scan is useful feedback too.** This is an unsigned test build. Keep your Windows protections enabled.
 
-1. Extract the [portable ZIP](https://github.com/jradaic-commits/K-Optimize/releases/download/v1.5.0/K-Optimize-1.5.0-win-x64.zip), verify its checksum and open **K-Optimize.exe**.
+1. Extract the [portable ZIP](https://github.com/Kalketa/K-Optimize/releases/download/v1.5.0/K-Optimize-1.5.0-win-x64.zip), verify its checksum and open **K-Optimize.exe**.
 2. On a fresh profile, try **Scan system → Optimize → Apps** and **Gaming Mode → Dry run**. You can finish the test without applying changes or deleting files.
-3. In **Settings**, review **Compatibility report**. Copy it if you want to share it, then [tell us what worked or broke](https://github.com/jradaic-commits/K-Optimize/issues/new?template=test-report.yml). Issues are public. Keep personal details, file paths, raw logs and process lists private.
+3. In **Settings**, review **Compatibility report**. Copy it if you want to share it, then [tell us what worked or broke](https://github.com/Kalketa/K-Optimize/issues/new?template=test-report.yml). Issues are public. Keep personal details, file paths, raw logs and process lists private.
 
-**Hrvatski** · Isprobaj skeniranje i pregled promjena kroz **Dry run**. [Javi kako je prošlo](https://github.com/jradaic-commits/K-Optimize/issues/new?template=test-report.yml) na hrvatskom ili engleskom. Ne moraš primijeniti nijednu promjenu.
+**Hrvatski** · Isprobaj skeniranje i pregled promjena kroz **Dry run**. [Javi kako je prošlo](https://github.com/Kalketa/K-Optimize/issues/new?template=test-report.yml) na hrvatskom ili engleskom. Ne moraš primijeniti nijednu promjenu.
 
 <p align="center"><img src="docs/dashboard.png" width="794" alt="K-Optimize dashboard with live CPU, RAM, GPU and disk graphs and shortcuts to scan, compare and restore"></p>
 

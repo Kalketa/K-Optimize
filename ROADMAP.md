@@ -38,4 +38,4 @@ These are proposals. They are separate from the features shipping today.
 
 ## Help set priorities
 
-[Send a public test report](https://github.com/jradaic-commits/K-Optimize/issues/new?template=test-report.yml) in English or Croatian, or [suggest a feature](https://github.com/jradaic-commits/K-Optimize/issues/new). Describe the problem, how you would measure success and what must keep working. Omit private paths, raw logs, backups and process lists. See [Contributing](CONTRIBUTING.md) and [Security](SECURITY.md).
+[Send a public test report](https://github.com/Kalketa/K-Optimize/issues/new?template=test-report.yml) in English or Croatian, or [suggest a feature](https://github.com/Kalketa/K-Optimize/issues/new). Describe the problem, how you would measure success and what must keep working. Omit private paths, raw logs, backups and process lists. See [Contributing](CONTRIBUTING.md) and [Security](SECURITY.md).
