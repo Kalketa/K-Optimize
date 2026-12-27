@@ -211,7 +211,7 @@ public partial class MainWindow
             meters[i].Plot.Add(readings[i]);
         }
         freeLabel!.Text=Size(value.Available);processLabel!.Text=value.Count.ToString("N0");
-        pressureLabel!.Text=value.Low?"Low memory signal":"";
+        pressureLabel!.Text=value.Low switch{true=>"Low memory signal",null=>"Pressure unavailable",_=>""};
         pressureLabel.Foreground=Paint("#F1C58A");
     }
 }

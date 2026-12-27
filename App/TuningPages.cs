@@ -18,7 +18,7 @@ public partial class MainWindow
             reviewTab=1;
         }
         Header(Act(report==null?"Scan system":"Scan again",Scan,"\uE721",Accent));
-        string[] titles=["Profiles","Processes","Device","Windows","Compare"];
+        string[] titles=["Profiles","Processes","Device","Windows","Compare","Apps"];
         var tabs=Spread(5,titles.Select((label,index)=>
             Act(label,()=>SelectReview(index),"",reviewTab==index?"#463A6B":"#20212B")).ToArray());
         tabs.Margin=new(-2,0,-2,14);
@@ -28,6 +28,7 @@ public partial class MainWindow
             case 2:DevicePage();return;
             case 3:WindowsPage();return;
             case 4:ComparePage();return;
+            case 5:AppsPage();return;
         }
         bool canEdit=gaming==null;
         if(!canEdit)Put(Card(Pair(Txt("Temporary gaming settings are active.",13,Aqua),Act("Open Restore",()=>Go(5)))));
@@ -66,7 +67,7 @@ public partial class MainWindow
                 Stack(Txt("Cache",12,Dim),Txt(Size(mem.Cached),16,Bright,true)),
                 Stack(Txt("Standby",12,Dim),Txt(Size(mem.Standby),16,Bright,true)),
                 Stack(Txt("Available",12,Dim),Txt(Size(mem.Available),16,Bright,true))),
-                Note(mem.Low?"Windows reports low memory.":"Windows has not reported low memory.",mem.Low?"#F2C698":Aqua),
+                Note(mem.Low switch{true=>"Windows reports low memory.",false=>"Windows has not reported low memory.",null=>"Memory pressure signal unavailable."},mem.Low==false?Aqua:"#F2C698"),
                 Note("Snapshot at page load. Counters overlap. Standby pages can be reused when needed."))));
         }
         if(report==null)Put(Card(Pair(Txt("Scan to list running applications and services.",12,Dim),Act("Scan system",Scan))));
@@ -78,7 +79,7 @@ public partial class MainWindow
             var selected=Txt("Select a process for identity and classification.",12,Dim);
             var protect=Act("Protect app",()=>{
                 if(table.SelectedItem is ProcessRow p&&Executable(p.Path)&&!options.Protected.Any(path=>Same(path,p.Path))){
-                    options.Protected.Add(p.Path);SaveOptions();Go(6);
+                    options.AddProtectedPath(p.Path,false);SaveOptions();Go(6);
                 }
             },"\uEA18","",false);
             table.SelectionChanged+=(_,_)=>{
@@ -86,9 +87,7 @@ public partial class MainWindow
                 protect.IsEnabled=p!=null&&Executable(p.Path)&&!options.Protected.Any(path=>Same(path,p.Path));
                 selected.Text=p==null?"Select a process.":$"{p.Category}  ·  {p.Reason}\n{p.Publisher}  ·  {(p.Path==""?"Path unavailable":p.Path)}";
             };
-            var filter=new TextBox{Background=Paint(Tile),Foreground=Paint(Bright),BorderBrush=Paint(Edge),Padding=new(8,5,8,5),Width=205,FontSize=12};
-            System.Windows.Automation.AutomationProperties.SetName(filter,"Filter by name, group or publisher");
-            filter.ToolTip="Filter by process, group or publisher";
+            var filter=SearchBox("Filter by name, group or publisher");
             filter.TextChanged+=(_,_)=>{
                 var term=filter.Text.Trim();
                 table.ItemsSource=term==""?report.Processes:report.Processes.Where(x=>
@@ -151,7 +150,7 @@ public partial class MainWindow
             EffectsList(prefs.Effects,edit))));
         Section("Game detection",Act("Add game",()=>AddPath(true),"\uE710","",edit));
         Put(Card(Stack(Choice("Start automatically for listed games",options.Automatic,x=>options.Automatic=x,edit),
-            Note("While K-Optimize is open, a matching game can apply your checked settings without another prompt. After the last detected game exits, the temporary session is restored.",Dim,2),
+            Note("While open, K-Optimize applies the first running game’s profile in list order without another prompt. Default follows the profile above. The session stays fixed until all detected games exit, then restores.",Dim,2),
             Choice("Show gaming notifications",options.Notify,x=>options.Notify=x,edit),
             Divider(),PathList(true,edit))));
         Section("Frame timing",Act("Compare CSVs",BenchmarkPair,"\uE9D2"));
@@ -163,9 +162,24 @@ public partial class MainWindow
         var paths=games?options.Games:options.Protected;
         if(paths.Count==0)group.Children.Add(Txt(games?"No game executables selected.":"No additional protected paths.",12,Dim));
         foreach(var path in paths.ToArray()){
-            var row=Pair(Stack(Txt(Path.GetFileName(path),13,Bright,true),Note(path,Dim,2)),Act("Remove",()=>{
-                paths.Remove(path);SaveOptions();Go(games?2:6);
+            var controls=Inline();
+            if(games){
+                string profile=options.GameProfiles.TryGetValue(path,out var streaming)?streaming?"Streaming":"Gaming":"Default";
+                var change=Act(profile,()=>{
+                    if(!options.GameProfiles.TryGetValue(path,out var stream))options.GameProfiles[path]=false;
+                    else if(!stream)options.GameProfiles[path]=true;
+                    else options.GameProfiles.Remove(path);
+                    SaveOptions();
+                },"\uE895","",editable);
+                change.ToolTip="Cycle automatic profile · Default → Gaming → Gaming + Streaming";
+                System.Windows.Automation.AutomationProperties.SetName(change,"Change automatic profile for "+Path.GetFileName(path)+". Current: "+profile);
+                controls.Children.Add(change);controls.Children.Add(new Border{Width=6});
+            }
+            controls.Children.Add(Act("Remove",()=>{
+                paths.Remove(path);if(games)options.GameProfiles.Remove(path);
+                SaveOptions();Go(games?2:6);
             },"","",editable));
+            var row=Pair(Stack(Txt(Path.GetFileName(path),13,Bright,true),Note(path,Dim,2)),controls);
             row.Margin=new(0,5,0,5);group.Children.Add(row);
         }
         return group;

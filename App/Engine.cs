@@ -6,6 +6,18 @@ record Options
 {
     public List<string> Protected {get;init;}=[];
     public List<string> Games {get;init;}=[];
+    public Dictionary<string,bool> GameProfiles {get;init;}=[];
+    public void AddProtectedPath(string path,bool game){
+        Require(Executable(path),"Choose a local executable.");
+        var list=game?Games:Protected;
+        if(!list.Any(v=>Same(v,path)))list.Add(path);
+        Startup.RemoveAll(name=>Same(StartupRule.Find(name)?.Path,path));
+    }
+    public Options ForRunningGames(IReadOnlySet<string> active){
+        var first=Games.FirstOrDefault(active.Contains);
+        Require(first!=null,"No matching game is running.");
+        return this with{Streaming=GameProfiles.GetValueOrDefault(first!,Streaming)};
+    }
     public List<string> Startup {get;init;}=[];
     public bool Animations {get;set;}
     public bool Menus {get;set;}
@@ -26,12 +38,15 @@ record Options
         if(Menus&&!CustomEffects.Contains(Kind.Menu))CustomEffects.Add(Kind.Menu);
         Animations=Menus=false;
         Play??=Previous();Broadcast??=Previous();
+        Startup.RemoveAll(name=>Games.Concat(Protected).Any(path=>Same(StartupRule.Find(name)?.Path,path)));
     }
     internal static void ValidateEffects(List<Kind> list)=>Require(list!=null&&list.All(Effect.Known)&&list.Count==list.Distinct().Count(),"Unsupported or duplicate effect");
     public void Validate(){
         Require(Games is {Count:<=128} && Protected is {Count:<=512} && Startup is {Count:<=16}
             && Games.Concat(Protected).All(Executable) && Startup.All(StartupManager.AllowedName),"Invalid settings. Changes blocked.");
         ValidateEffects(CustomEffects);Play?.Validate();Broadcast?.Validate();
+        Require(GameProfiles is {Count:<=128}&&GameProfiles.Keys.All(Games.Contains)&&
+            Games.Distinct(StringComparer.OrdinalIgnoreCase).Count()==Games.Count,"Invalid game profile assignment.");
     }
 }
 enum Kind { Animation, Menu, Power, Startup, WindowMotion, SelectionFade, Combo, ListScroll, Tooltip, WindowDrag, Sampling }

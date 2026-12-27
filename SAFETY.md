@@ -24,6 +24,8 @@ The journal covers individual settings. Windows does not provide an atomic trans
 
 ## Automatic gaming
 
+Each registered path can select a predefined gaming checklist for automatic use. A profile assignment cannot contain commands. It must reference a registered game. If multiple games match, the first listed match decides the profile at activation. The chosen profile is checked again before starting the operation. Later game launches leave the current session unchanged. Adding a protected or monitored executable removes its startup approval. This does not undo a change already applied.
+
 Automatic switching is off initially. It runs only in the open application and checks at roughly two-second intervals when idle. Matching requires a user-selected executable path. The app does not open or run the chosen file. If a candidate process cannot be identified, an existing session waits for an unambiguous exit. A long-running operation, short-lived process or inaccessible protected game can delay or prevent detection. End the session manually in those cases. A manual session without a detected game stays active until explicitly restored or closed.
 
 The selected power scheme can affect the whole machine. AC and battery saver checks apply at activation and during a session. If AC is lost, the power status becomes unavailable or battery saver is enabled, K-Optimize attempts to restore just the temporary power scheme on the next idle check. Any temporary animation change stays in effect until session recovery. If power recovery fails, use Restore. Automatic game-exit recovery skips conflicting entries and changes outside that session.

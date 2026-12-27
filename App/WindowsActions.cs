@@ -126,6 +126,15 @@ static class Signature
 record StartupItem(string Name,string Source,string Path,string Publisher,string State,string Advice,string Reason,bool Eligible=false)
 {
     public string Impact=>"Unmeasured";
+    public bool MatchesFilter(string term,bool onlyEligible){
+        if(onlyEligible&&!Eligible)return false;
+        term=term.Trim();
+        return term==""||Name.Contains(term,StringComparison.OrdinalIgnoreCase)||
+            Path.Contains(term,StringComparison.OrdinalIgnoreCase)||Publisher.Contains(term,StringComparison.OrdinalIgnoreCase)||
+            Source.Contains(term,StringComparison.OrdinalIgnoreCase);
+    }
+    public StartupItem WithProtection(Options options)=>Eligible&&options.Protected.Concat(options.Games).Any(p=>Same(p,Path))
+        ?this with{Eligible=false,Advice="Keep",Reason="Protected application or monitored game"}:this;
     public string Observed {get;init;}="—";
     public StartupItem WithActivity(IEnumerable<ProcessRow> processes){
         if(!Executable(Path))return this;

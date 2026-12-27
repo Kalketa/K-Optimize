@@ -1,18 +1,19 @@
-# Validation report · K-Optimize 1.2.0
+# Validation report · K-Optimize 1.3.0
 
 ## Result
 
-**84 passed, 0 failed.** The Release build produced 0 compiler warnings and 0 errors. The self-contained executable also completed a separate `--verify` startup check with exit code 0.
+**96 passed, 0 failed.** The Release build produced 0 compiler warnings and 0 errors. The self-contained executable also completed a separate `--verify` startup check with exit code 0.
 
 The build ran on x64 Windows 11 with Microsoft .NET SDK 10.0.405 and 10.0.16 runtime packs. No Windows optimization, startup write, power-plan change, cleanup deletion, restore point or application termination was performed during development.
 
 ## Test method
 
-- The test runner contains 72 isolated checks and 12 additional Windows read-only checks. Run `.\Build.ps1 -ReadOnlyChecks` on a normal Windows user profile.
+- The test runner contains 83 isolated checks and 13 additional Windows read-only checks. Run `.\Build.ps1 -ReadOnlyChecks` on a normal Windows user profile.
 - Tests use deterministic in-memory setting adapters for mutation and recovery, a scratch directory inside the workspace for real DPAPI and file interoperability checks, generated timing fixtures for CSV analysis and actual Windows providers for inspection. The tests never call Windows setting setters, a real System Restore request or the cleanup deletion path.
-- Published binary size was 140,030,994 bytes. SHA-256 was `B34DE0D04FCC98F58D7CFBDC4EC98959D432A8FEB55D90A9A23FB4120632715E`. Rebuilding with other tooling or runtime packs can change the checksum.
+- Published binary size was 140,043,282 bytes. SHA-256 was `5354C07361A1353ACD4B48E094CFE749B4E44D3B1A6CEA736A8392C1DFA396FA`. Rebuilding with other tooling or runtime packs can change the checksum.
+- Version 1.3 adds exact-path grouping, incomplete readings, startup search and protection, previous approval revocation, per-game profile selection and priority, encrypted profile persistence, invalid assignments, invalid intervals, reset I/O counters and offscreen rendering of grouped measurements.
 - Added checks for all eight effect getters, simulated per-setting reversals, legacy preference migration, profile separation, in-process pause and resume, nine startup registration patterns, protected roles, startup activity aggregation, WER filenames and an actual eligible startup dry run.
-- The eight pages and Compare view rendered offscreen at 794 × 568 content pixels. Tests used live read-only scan results and two successive ten-sample measurements. They cover layout creation and bindings without driving real desktop buttons or approving changes.
+- The eight pages, grouped Apps view and Compare view rendered offscreen at 794 × 568 content pixels. Tests used live read-only scan results and two successive ten-sample measurements. They cover layout creation and bindings without driving real desktop buttons or approving changes.
 - Version 1.1 checks include conflict retirement, a failed journal save, restoration scope during exit, temporary plan recovery after simulated AC loss, multiple game paths, foreground changes, measured CPU contributions, missing values and replacing the baseline.
 
 ## Coverage

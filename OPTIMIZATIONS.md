@@ -19,6 +19,10 @@ No Windows changes are selected on a fresh install. Review each proposed value b
 
 ## Eligibility and exclusions
 
+Per-game profile assignment selects one of the two existing checklists for automatic sessions. It adds no new Windows write targets. Use the button next to the game to return to Default, or turn off automatic detection. A wrong assignment may select higher power consumption for the wrong workload. Review both checklists and end a running session through Restore.
+
+The Apps view and Startup Manager filters operate on the scan snapshot. They do not change Windows. Resource totals do not determine startup eligibility. Filtering the list leaves all approvals in scope.
+
 The eight effects use documented SystemParametersInfo calls. **Custom** persists only the selected effects and can exclude previously approved startup entries. **Gaming Mode** and **Gaming + Streaming** store separate choices and use nonpersistent effect changes. Either mode skips effects already off or unavailable. Some applications ignore these system preferences. Automatic activation is off by default. Windows permissions and effective policy always take precedence.
 
 The editable protection list and game list exclude paths from startup actions. Accepted current-user Run registrations are Spotify, Zoom, Opera Stable, Opera Browser Assistant, Opera GX Stable, Opera GX Browser Assistant, Telegram Desktop, Viber and Signal. Each requires explicit approval, an exact name, the quoted expected local path, an approved argument combination and an embedded trusted matching publisher. Application versions and installation locations vary. A rule is not a guarantee of eligibility. The catalog is in [App/Optimizations.cs](App/Optimizations.cs). The browser helper and browser launch are independent. Neither targets updater tasks. Messenger notifications or calls may wait until you open the app.

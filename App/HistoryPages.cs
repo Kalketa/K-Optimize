@@ -10,11 +10,27 @@ public partial class MainWindow
         if(report==null){
             Put(Card(Stack(Txt("Startup inventory",15,Bright,true),Note("Scan to inspect user and machine registrations, startup folders, packaged apps and scheduled logons."))));
         }else{
-            var entries=report.Startup.OrderByDescending(x=>x.Eligible).ThenBy(x=>x.Name).ToList();
+            var entries=report.Startup.Select(x=>x.WithProtection(options)).OrderByDescending(x=>x.Eligible).ThenBy(x=>x.Name).ToList();
             var table=Table(entries,218,("Application","Name",161,null),("State","State",89,null),("Source","Source",110,null),
                 ("Advice","Advice",88,null),("Observed at scan","Observed",280,null),("Boot impact","Impact",100,null),("Publisher","Publisher",170,null),("Path / registration","Path",460,null),
                 ("Reason","Reason",320,null));
             int count=entries.Count(x=>x.Eligible);
+            var filter=SearchBox("Search name, source, publisher or path",startupFilter);
+            var eligible=new CheckBox{Content="Eligible only",IsChecked=eligibleOnly,VerticalAlignment=VerticalAlignment.Center,Margin=new(12,0,10,0)};
+            var total=Txt("",12,Aqua,true);
+            void Filter(){
+                startupFilter=filter.Text;eligibleOnly=eligible.IsChecked==true;
+                var shown=entries.Where(x=>x.MatchesFilter(startupFilter,eligibleOnly)).ToList();
+                table.ItemsSource=shown;
+                total.Text=shown.Count+" / "+entries.Count;
+            }
+            filter.TextChanged+=(_,_)=>Filter();
+            eligible.Click+=(_,_)=>Filter();
+            var reset=Act("Reset",()=>{eligible.IsChecked=false;filter.Clear();Filter();});
+            Filter();
+            var toolbar=Pair(total,Inline(Symbol("\uE721",Dim,13),filter,eligible,reset));
+            toolbar.Margin=new(0,0,0,8);
+            Put(toolbar);
             var selected=Txt(count==0?"No eligible items. Windows startup opens the system controls.":$"{count} eligible   ·   Select a row to review its recommendation.",12,Dim);
             var approve=Act("Approve",()=>{
                 if(table.SelectedItem is StartupItem s&&s.Eligible&&!options.Startup.Contains(s.Name)){
@@ -27,7 +43,7 @@ public partial class MainWindow
                 selected.Text=s==null?"Select an entry.":$"{s.Name}   ·   {s.Publisher}\n{s.Path}\nAt scan   ·   {s.Observed}\n{s.Advice}   ·   {s.Reason}";
             };
             Put(table,Card(Stack(Pair(selected,approve),
-                Note("An asterisk marks an inferred state. Startup cost requires a sign-in trace. Changes made in Windows are outside K-Optimize backups."))));
+                Note("Filters only change the list. All approvals below remain in scope. An asterisk marks an inferred state. Changes made in Windows are outside K-Optimize backups."))));
         }
         Section("Approved startup changes");
         var approved=Stack(Txt("Current user    ·    Enabled  →  Removed from Run    /    Low risk",12,Purple,true),

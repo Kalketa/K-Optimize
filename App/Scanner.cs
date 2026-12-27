@@ -22,7 +22,7 @@ static class HardwareDetector
             string.Join(", ",refresh.DefaultIfEmpty("Unavailable")),string.Join(", ",drivers.Distinct().DefaultIfEmpty("Not identified")),form,storage);
     }
 }
-record Live(double? Cpu,ulong Total,ulong Available,double? Disk,double? Gpu,double? Cached,double? Standby,int Count,bool Low)
+record Live(double? Cpu,ulong Total,ulong Available,double? Disk,double? Gpu,double? Cached,double? Standby,int Count,bool? Low)
 {
     public double Used=>Total-Available;
 }
@@ -103,7 +103,7 @@ sealed partial class PerformanceMonitor:IDisposable
         }
         count??=ProcessCount();
         return new(cpu,m.Total,m.Available,ValueOf(disk) is double d?Math.Clamp(100-d,0,100):null,Gpu(),ValueOf(cache),
-            ValueOf(reserve)+ValueOf(normal)+ValueOf(core),count.Value,lowHandle!=0&&QueryMemoryResourceNotification(lowHandle,out var low)&&low);
+            ValueOf(reserve)+ValueOf(normal)+ValueOf(core),count.Value,lowHandle!=0&&QueryMemoryResourceNotification(lowHandle,out var low)?low:null);
     }
     public void Dispose(){if(query!=0)PdhCloseQuery(query);if(lowHandle!=0)CloseHandle(lowHandle);query=lowHandle=0;}
 }
@@ -167,9 +167,11 @@ static class SystemScanner
         int length=1024;var b=new StringBuilder(length);
         return QueryFullProcessImageName(handle,0,b,ref length)?b.ToString():"";
     }
-    public static bool Playing(List<string> paths,out bool uncertain){
+    public static bool Playing(List<string> paths,out bool uncertain)=>ActiveGames(paths,out uncertain).Count!=0;
+    public static HashSet<string> ActiveGames(List<string> paths,out bool uncertain){
+        HashSet<string> active=new(StringComparer.OrdinalIgnoreCase);
         uncertain=false;
-        if(paths.Count==0)return false;
+        if(paths.Count==0)return active;
         var names=paths.Select(Path.GetFileNameWithoutExtension).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var exact=paths.ToHashSet(StringComparer.OrdinalIgnoreCase);
         var processes=names.Count==1?Process.GetProcessesByName(names.First()):Process.GetProcesses();
@@ -182,13 +184,16 @@ static class SystemScanner
                     if(h==0){uncertain=true;continue;}
                     string image=Image(h);
                     if(image=="")uncertain=true;
-                    else if(exact.Contains(image))return true;
+                    else if(exact.Contains(image)){
+                        active.Add(image);
+                        if(active.Count==exact.Count)break;
+                    }
                 }catch(InvalidOperationException){uncertain=true;}
                 catch(Win32Exception){uncertain=true;}
                 finally{if(h!=0)PerformanceMonitor.CloseHandle(h);}
             }
         }finally{foreach(var p in processes)p.Dispose();}
-        return false;
+        return active;
     }
     public static readonly int CurrentSession=Process.GetCurrentProcess().SessionId;
     public static Dictionary<int,Sample> Snapshot(bool detailed){
@@ -221,8 +226,11 @@ static class SystemScanner
         return samples;
     }
     public static double? Usage(Sample p,Dictionary<int,Sample> first,double seconds)=>
-        first.TryGetValue(p.Id,out var prior)&&p.Start!=0&&p.Start==prior.Start&&p.Cpu>=prior.Cpu?
+        double.IsFinite(seconds)&&seconds>0&&first.TryGetValue(p.Id,out var prior)&&p.Start!=0&&p.Start==prior.Start&&p.Cpu>=prior.Cpu?
         Math.Clamp((p.Cpu-prior.Cpu)/1e5/Environment.ProcessorCount/seconds,0,100):null;
+    public static double? IoRate(Sample p,Sample prior,double seconds)=>
+        double.IsFinite(seconds)&&seconds>0&&p.Id==prior.Id&&p.Start!=0&&p.Start==prior.Start&&p.Io>=prior.Io?
+        (p.Io-prior.Io)/seconds:null;
     public static ScanReport Scan(Options options,ProgressReporter progress,CancellationToken token){
         List<string> warnings=[],services=[];
         HashSet<int> serviceIds=[];
@@ -251,7 +259,7 @@ static class SystemScanner
             if(!cache.TryGetValue(p.Path,out var signer))cache[p.Path]=signer=TryRead(()=>Signature.Publisher(p.Path),null);
             var (category,reason)=ProcessClassifier.Classify(p,signer,serviceIds.Contains(p.Id),startup.Any(s=>s.Eligible&&Same(s.Path,p.Path)),options,CurrentSession);
             var cpu=Usage(p,first,seconds);
-            var io=cpu!=null?(p.Io-first[p.Id].Io)/seconds:null;
+            var io=first.TryGetValue(p.Id,out var prior)?IoRate(p,prior,seconds):null;
             rows.Add(new(p.Name,p.Id,category,cpu,p.Ram,p.Private,io,signer??"—",p.Path,reason));
             progress.End("",category=="Unknown"?1:0);
         }

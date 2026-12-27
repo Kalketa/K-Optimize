@@ -266,6 +266,61 @@ class TestSuite
             Check(!CleanupManager.Matches(Path.Combine(temp,"WER1234.tmp.txt")));
             Check(CleanupManager.Matches(Path.Combine(temp,$"WER.{Guid.NewGuid():D}.tmp.WERInternalRequest.xml")));
         });
+        var sampleRow=new ProcessRow("app",51,"Unknown",1.25,200,125,30,"Test Publisher",app.Path,"");
+        var entry=new StartupItem("App","User Run",app.Path,"Test Publisher","Registered","Keep","Unknown");
+        var other=Path.Combine(Sandbox,"sub","test.exe");
+        Test("Application totals use full path, never name alone",()=>{
+            var groups=AppUsage.Group([sampleRow,sampleRow with{PID=52,Path=app.Path.ToUpperInvariant()},sampleRow with{PID=53,Path=other}],[entry]);
+            Check(groups.Count==2&&groups[0] is {Count:2,Cpu:2.5,Private:250,Io:60,Registrations:1}&&groups[1].Registrations==0);
+        });
+        Test("Partial application metrics are unavailable",()=>{
+            var group=AppUsage.Group([sampleRow,sampleRow with{PID=52,Cpu=null,Private=null,Io=null,Category="Protected",Publisher="—"}],[]).Single();
+            Check(group.Cpu==null&&group.Private==null&&group.Io==null&&group.Groups.Contains("Protected")&&group.Publisher=="Mixed");
+        });
+        Test("Unresolved paths excluded from application totals",()=>Check(AppUsage.Group([sampleRow with{Path=""},sampleRow with{Path="test.exe"}],[]).Count==0));
+        Test("Startup search and eligibility gates stay independent",()=>{
+            Check(entry.MatchesFilter(" PUBLISHER ",false)&&entry.MatchesFilter("run",false)&&entry.MatchesFilter(app.Path,false));
+            Check(!entry.MatchesFilter("App",true)&&!entry.MatchesFilter("ZZZ-unmatched",false)&&(entry with{Eligible=true}).MatchesFilter("",true));
+        });
+        Test("Protection immediately revokes stale approval",()=>{
+            foreach(bool game in new[]{true,false}){
+                var path=StartupRule.Find("Spotify")!.Path;
+                var o=new Options{Startup=["Spotify","Zoom"]};
+                o.AddProtectedPath(path,game);
+                Check(o.Startup.SequenceEqual(["Zoom"])&&!(entry with{Eligible=true,Path=path}).WithProtection(o).Eligible);
+            }
+        });
+        Test("Older preferences discard protected approvals on load",()=>{
+            var o=new Options{Protected=[StartupRule.Find("Zoom")!.Path],Startup=["Zoom"]};
+            o.Upgrade();Check(o.Startup.Count==0);
+        });
+        Test("Per-game profile overrides preserve manual selection",()=>{
+            var o=new Options{Games=[app.Path,other],GameProfiles={{app.Path,true}},Broadcast=new(){PauseCharts=true}};
+            var selected=o.ForRunningGames(new HashSet<string>{app.Path});
+            Check(selected.Streaming&&selected.SelectedGame.PauseCharts&&!o.Streaming&&!o.SelectedGame.PauseCharts);
+            Check(!o.ForRunningGames(new HashSet<string>{other}).Streaming);
+            var planned=Planner.Build(selected,true,false,[],_=>throw new Exception());
+            Check(planned.Profile=="Gaming + Streaming"&&planned.Changes.Single().Target.Kind==Kind.Sampling);
+        });
+        Test("First listed active game wins without trusting filenames",()=>{
+            var o=new Options{Games=[other,app.Path],Streaming=true,GameProfiles={{other,false}}};
+            Check(!o.ForRunningGames(new HashSet<string>{app.Path,other}).Streaming);
+            Throws(()=>o.ForRunningGames(new HashSet<string>{"test.exe"}));
+        });
+        Test("Game bindings encrypted round trip",()=>{
+            BackupManager b=new(Sandbox);
+            b.SaveOptions(new(){Games=[app.Path],GameProfiles={{app.Path,true}}});
+            Check(b.LoadOptions().GameProfiles[app.Path]);
+        });
+        Test("Duplicate or unlisted game assignments rejected",()=>{
+            Throws(()=>new Options{Games=[app.Path,app.Path.ToUpperInvariant()]}.Validate());
+            Throws(()=>new Options{Games=[other],GameProfiles={{app.Path,true}}}.Validate());
+        });
+        Test("Invalid sample times and reset I/O counters rejected",()=>{
+            Check(SystemScanner.Usage(app,new(){{app.Id,app}},0)==null&&SystemScanner.IoRate(app,app,double.NaN)==null);
+            Check(SystemScanner.IoRate(app,app with{Io=500},3)==null&&SystemScanner.IoRate(app,app with{Start=8},3)==null);
+            Check(SystemScanner.IoRate(app with{Io=7},app,3)==2);
+        });
         if(args.Contains("--read-only"))ReadOnly();
         Console.WriteLine($"{passed} passed, {failed} failed");return failed>0?1:0;
     }
@@ -322,6 +377,13 @@ class TestSuite
                 PngBitmapEncoder encoder=new();encoder.Frames.Add(BitmapFrame.Create(bitmap));
                 using var output=File.Create(Path.Combine(dir,$"page{i}.png"));encoder.Save(output);
             }
+            Test("Grouped app view renders real process totals",()=>{
+                var surface=view.RenderApps();
+                var bitmap=new RenderTargetBitmap(794,568,96,96,PixelFormats.Pbgra32);
+                bitmap.Render(surface);PngBitmapEncoder encoder=new();encoder.Frames.Add(BitmapFrame.Create(bitmap));
+                using var output=File.Create(Path.Combine(dir,"page9.png"));encoder.Save(output);
+                Check(AppUsage.Group(report!.Processes,report.Startup).Any(row=>Same(row.Path,Environment.ProcessPath)));
+            });
             Test("Comparison renders live measurements",()=>{
                 var surface=view.RenderComparison(first!,second!);
                 var bitmap=new RenderTargetBitmap(794,568,96,96,PixelFormats.Pbgra32);

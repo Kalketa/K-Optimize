@@ -217,10 +217,10 @@ public partial class MainWindow:Window
             }
             if(monitorFault||blocked||options.Games.Count==0||gaming==null&&(!configuredAuto||!options.Automatic||HasRecovery))return;
             var paths=options.Games.ToList();
-            var result=await Task.Run(()=>{bool playing=SystemScanner.Playing(paths,out var uncertain);return(playing,uncertain);});
+            var result=await Task.Run(()=>{var active=SystemScanner.ActiveGames(paths,out var uncertain);return(active,uncertain);});
             if(closed||busy||dialogOpen||!paths.SequenceEqual(options.Games))return;
-            switch(watcher.Observe(configuredAuto&&options.Automatic,result.playing,result.uncertain,gaming!=null)){
-                case GameAction.Start:await ApplyAsync(true,false,false,true);break;
+            switch(watcher.Observe(configuredAuto&&options.Automatic,result.active.Count>0,result.uncertain,gaming!=null)){
+                case GameAction.Start:await ApplyAsync(true,false,false,true,options.ForRunningGames(result.active));break;
                 case GameAction.Restore:await RestoreAsync(gaming,null,true);break;
             }
         }catch(Exception e){monitorFault=true;summary=e.Message;store.Log(summary);Alert("Game detection paused. Use Restore for any active session. • "+summary);}
@@ -257,8 +257,7 @@ public partial class MainWindow:Window
         if(picker.ShowDialog(this)!=true)return;
         var path=picker.FileName;
         if(!Executable(path)||!TryRead(()=>Direct(path),false)){Alert("Choose an executable on a local disk without symbolic links.");return;}
-        var list=isGame?options.Games:options.Protected;
-        if(!list.Any(v=>Same(v,path)))list.Add(path);
+        options.AddProtectedPath(path,isGame);
         SaveOptions();Go(page);
     }
     void OpenSetting(string uri){
@@ -279,17 +278,18 @@ public partial class MainWindow:Window
         _=ApplyAsync(game,custom,false,false);
     }
     static string Describe(Change c)=>OptimizationEngine.Label(c)+"   •   "+(c.Target.Kind==Kind.Startup?"Registered → disabled":c.Before+" → "+c.After);
-    Task ApplyAsync(bool game,bool custom,bool preview,bool auto)=>Work(preview?"Dry run":game?"Gaming session":"Optimize",async(p,t)=>{
+    Task ApplyAsync(bool game,bool custom,bool preview,bool auto,Options? automaticProfile=null)=>Work(preview?"Dry run":game?"Gaming session":"Optimize",async(p,t)=>{
         Require(preview||(!blocked&&!HasRecovery&&gaming==null),"Restore outstanding sessions or resolve backup errors first.");
         var notes=new List<string>();
-        var s=await Task.Run(()=>Planner.Build(options,game,custom,history,m=>{notes.Add(m);p.Note(m);}));
+        var selected=automaticProfile??options;
+        var s=await Task.Run(()=>Planner.Build(selected,game,custom,history,m=>{notes.Add(m);p.Note(m);}));
         if(s.Changes.Count==0){
             summary="No eligible changes. "+(game?"Review temporary options in Gaming Mode.":"Approve optional startup items or choose Custom.");
             store.Log(summary);
             if(!auto){page=game?2:1;reviewTab=0;lastReview=report;Alert(summary+"\n"+string.Join("\n",notes));}
             return;
         }
-        var engine=new OptimizationEngine(store,tg=>new WindowsOptimization(tg,options,game),Wmi.RestorePoint,p);
+        var engine=new OptimizationEngine(store,tg=>new WindowsOptimization(tg,selected,game),Wmi.RestorePoint,p);
         string info=s.Profile+"\n\n"+string.Join("\n",s.Changes.Select(c=>Describe(c)+"\n"+c.Reason))+"\n\n"+string.Join("\n",notes);
         if(preview){
             await Task.Run(()=>engine.Execute(s,true,t),t);Paint();
@@ -306,7 +306,13 @@ public partial class MainWindow:Window
         history.Insert(0,s);
         try{
             await Task.Run(()=>{
-                if(auto&&!SystemScanner.Playing(options.Games,out _))throw new OperationCanceledException();
+                if(auto){
+                    var active=SystemScanner.ActiveGames(options.Games,out _);
+                    if(active.Count==0||options.ForRunningGames(active).Streaming!=selected.Streaming){
+                        watcher.ManualStart(false);
+                        throw new OperationCanceledException();
+                    }
+                }
                 engine.Execute(s,false,t);
                 if(!auto&&s.Pending&&!t.IsCancellationRequested){
                     s.After=Measurement.Take(p,"After",t);store.Save(s);

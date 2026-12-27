@@ -15,7 +15,7 @@ Invoke-ProjectSdk build Tests/Tests.csproj -c Release '-p:UseSharedCompilation=f
 $checks=@()
 if ($ReadOnlyChecks) {$checks+='--read-only'}
 Invoke-ProjectSdk Tests/bin/Release/net10.0-windows/win-x64/Tests.dll @checks
-$dest=Join-Path $PSScriptRoot 'Release\K-Optimize\1.2.0'
+$dest=Join-Path $PSScriptRoot 'Release\K-Optimize\1.3.0'
 Invoke-ProjectSdk publish App/K-Optimize.csproj -c Release -r win-x64 --self-contained true '-p:UseSharedCompilation=false' '-p:PublishSingleFile=true' '-p:IncludeNativeLibrariesForSelfExtract=true' '-p:PublishTrimmed=false' '-p:DebugType=None' '-p:DebugSymbols=false' -o $dest @restore
 $binary=Join-Path $dest 'K-Optimize.exe'
 if (!(Test-Path -LiteralPath $binary)) {throw 'Publish failed'}

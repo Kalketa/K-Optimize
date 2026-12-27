@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.0
+
+- Grouped measured CPU, private working set and I/O by local executable path under Optimize → Apps. Missing readings stay unavailable.
+- Added searchable startup registrations, an eligibility filter and a shortcut from each matching app. Protection and game registration revoke matching startup approvals.
+- Added per-game automatic profile selection with deterministic handling of overlapping games. Manual profile selection is independent.
+- Rejected invalid sample intervals and backwards I/O counters. Unavailable Windows memory pressure signals have a separate status.
+- Added a checksum manifest for both downloadable archives and the portable executable.
+
 ## 1.2.0
 
 - Expanded validated current-user startup support to nine registration patterns. Added observed CPU and private memory by exact executable path.
