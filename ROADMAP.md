@@ -22,7 +22,7 @@ These are proposals. They are separate from the features shipping today.
 
 1. **Verify more PCs first.** Test Windows 10 and 11, different languages, screen readers and high DPI. Include Intel and AMD CPUs, integrated and discrete graphics, low-memory systems and battery-powered laptops. Publish the tested combinations and unresolved issues. Use disposable installations to test real rollback, forced restarts and blocked permissions.
 2. **Make startup improvements measurable.** Compare sign-in times across several boots where Windows provides suitable local events. Add eligible publisher and command patterns only with positive and negative fixtures. Keep updaters, drivers and unknown entries untouched.
-3. **Explain background work.** Show sustained activity separately from a brief spike. Add per-app disk and GPU attribution where Windows exposes reliable counters. Include local benchmarks for K-Optimize's own CPU, memory and wakeups.
+3. **Explain background work.** Extend short CPU readings into longer, opt-in comparisons. Add per-app disk and GPU attribution where Windows exposes reliable counters. Include local benchmarks for K-Optimize's own CPU, memory and wakeups.
 4. **Help people recover storage.** Add a read-only space breakdown, size changes over time and opt-in review for verified disposable files. Never infer that a personal file, developer environment or cache can be deleted from size or age alone.
 5. **Support laptops and workstations.** Compare AC and battery workloads separately. Add power and thermal readings only from supported providers. Protect video calls, hardware encoding, capture, development tools and local AI jobs.
 6. **Improve gaming evidence.** Support repeated benchmark pairs, show variation and compare frame-time distributions. Add direct overlay switches only if a vendor provides a supported way to read, change, verify and restore the exact setting.
@@ -38,4 +38,4 @@ These are proposals. They are separate from the features shipping today.
 
 ## Help set priorities
 
-[Send a public test report](https://github.com/Kalketa/K-Optimize/issues/new?template=test-report.yml) in English or Croatian, or [suggest a feature](https://github.com/Kalketa/K-Optimize/issues/new). Describe the problem, how you would measure success and what must keep working. Omit private paths, raw logs, backups and process lists. See [Contributing](CONTRIBUTING.md) and [Security](SECURITY.md).
+[Send a public test report](https://github.com/Kalketa/K-Optimize/issues/new?template=test-report.yml) or [suggest a feature](https://github.com/Kalketa/K-Optimize/issues/new). Describe the problem, how you would measure success and what must keep working. Omit private paths, raw logs, backups and process lists. See [Contributing](CONTRIBUTING.md) and [Security](SECURITY.md).

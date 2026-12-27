@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.1
+
+- Dry run and Compare show peak CPU and the number of active samples for the top three measured background processes. Missing samples are excluded from the activity fraction.
+- The project home now highlights downloads, screenshots, current test coverage and goals. Detailed usage and build instructions moved to [the guide](GUIDE.md).
+
 ## 1.6.0
 
 - Fixed the first-run dead end. Dry run checks four desktop preferences with zero startup approvals. The result also includes a three-second background check. Details lists measured CPU contributors.

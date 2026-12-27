@@ -16,11 +16,11 @@ $checks=@()
 if ($ReadOnlyChecks -or $Screenshots) {$checks+='--read-only'}
 if ($Screenshots) {$checks+='--screenshots'}
 Invoke-ProjectSdk Tests/bin/Release/net10.0-windows/win-x64/Tests.dll @checks
-$dest=Join-Path $PSScriptRoot 'Release\K-Optimize\1.6.0'
+$dest=Join-Path $PSScriptRoot 'Release\K-Optimize\1.6.1'
 Invoke-ProjectSdk publish App/K-Optimize.csproj -c Release -r win-x64 --self-contained true '-p:UseSharedCompilation=false' '-p:PublishSingleFile=true' '-p:IncludeNativeLibrariesForSelfExtract=true' '-p:PublishTrimmed=false' '-p:DebugType=None' '-p:DebugSymbols=false' -o $dest @restore
 $binary=Join-Path $dest 'K-Optimize.exe'
 if (!(Test-Path -LiteralPath $binary)) {throw 'Publish failed'}
-foreach ($file in 'README.md','SAFETY.md','OPTIMIZATIONS.md','CHANGELOG.md','TEST_REPORT.md','ROADMAP.md','LICENSE','DOTNET-LICENSE.txt','THIRD-PARTY-NOTICES.txt'){
+foreach ($file in 'README.md','GUIDE.md','SAFETY.md','OPTIMIZATIONS.md','CHANGELOG.md','TEST_REPORT.md','ROADMAP.md','LICENSE','DOTNET-LICENSE.txt','THIRD-PARTY-NOTICES.txt'){
     if(Test-Path -LiteralPath $file){Copy-Item -LiteralPath $file -Destination $dest}
 }
 $checksum = Get-FileHash -LiteralPath $binary -Algorithm SHA256

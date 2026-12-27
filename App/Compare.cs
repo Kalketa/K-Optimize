@@ -3,10 +3,13 @@ using System.Windows.Controls;
 
 namespace KOptimize;
 
-record CpuContributor(string Name,int Pid,double Cpu);
+record CpuContributor(string Name,int Pid,double Cpu,double Peak,int Active,int Observed)
+{
+    public string Activity=>$"Peak {F(Peak,"%","0.00")}   ·   Active in {Active}/{Observed} samples";
+}
 sealed class BackgroundSamples
 {
-    readonly Dictionary<(int Pid,long Created,string Name),double> totals=[];
+    readonly Dictionary<(int Pid,long Created,string Name),(double Sum,double Peak,int Active,int Observed)> totals=[];
     internal int Intervals {get;private set;}
     public double? Add(Dictionary<int,Sample> before,Dictionary<int,Sample> after,double elapsed,int foreground,int previous){
         if(elapsed<=0||foreground<=0||foreground!=previous)return null;
@@ -16,15 +19,15 @@ sealed class BackgroundSamples
             if(p.Id<=0||p.Id==foreground||p.Id==Environment.ProcessId)continue;
             if(SystemScanner.Usage(p,before,elapsed) is not double cpu)continue;
             measured=true;total+=cpu;
-            if(cpu<=0)continue;
             var key=(p.Id,p.Start,p.Name);
-            totals[key]=totals.GetValueOrDefault(key)+cpu;
+            var old=totals.GetValueOrDefault(key);
+            totals[key]=(old.Sum+cpu,Math.Max(old.Peak,cpu),old.Active+(cpu>0?1:0),old.Observed+1);
         }
         if(!measured)return null;
         Intervals++;return total;
     }
-    public List<CpuContributor> Top()=>totals.OrderByDescending(x=>x.Value).Take(3)
-        .Select(x=>new CpuContributor(x.Key.Name,x.Key.Pid,x.Value/Intervals)).ToList();
+    public List<CpuContributor> Top()=>totals.Where(x=>x.Value.Active>0).OrderByDescending(x=>x.Value.Sum).Take(3)
+        .Select(x=>new CpuContributor(x.Key.Name,x.Key.Pid,x.Value.Sum/Intervals,x.Value.Peak,x.Value.Active,x.Value.Observed)).ToList();
 }
 record Reading(DateTimeOffset Completed,Measurement Metrics,List<CpuContributor> Leaders,int Intervals);
 sealed class Comparison
@@ -98,6 +101,7 @@ public partial class MainWindow
                 name.TextWrapping=TextWrapping.NoWrap;name.TextTrimming=TextTrimming.CharacterEllipsis;
                 var row=Pair(name,Txt(F(leader.Cpu,"%","0.00"),12,Bright,true));row.Margin=new(0,6,0,0);
                 group.Children.Add(row);
+                group.Children.Add(Note(leader.Activity,Faint,2));
             }
             if(reading.Leaders.Count==0)group.Children.Add(Note("No positive CPU contribution measured."));
             return group;

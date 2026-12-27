@@ -1,5 +1,5 @@
 name: Windows test report
-description: Tell us what worked or where you hit a problem. English or Croatian welcome.
+description: Tell us what worked or where you hit a problem.
 title: "[Test] "
 body:
   - type: markdown

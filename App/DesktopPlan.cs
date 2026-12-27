@@ -66,7 +66,8 @@ public partial class MainWindow
                 snapshot="\nBackground CPU "+F(sample.Background)+"   ·   Available RAM "+Size(sample.Available)+"   ·   3 s";
                 details.Add($"CPU {F(sample.Cpu)}   ·   Disk {F(sample.Disk)}   ·   {sample.Processes} processes");
                 details.Add($"Background excludes the foreground process and K-Optimize. {contributors.Intervals}/3 stable intervals.");
-                foreach(var item in contributors.Top())details.Add(item.Name+"   ·   "+F(item.Cpu));
+                foreach(var item in contributors.Top())
+                    details.Add(item.Name+"   ·   "+F(item.Cpu,"%","0.00")+"   ·   "+item.Activity);
                 details.Add("A short sample can catch spikes. Repeat under System insights → Compare before making decisions.");
             }catch(Exception e)when(e is not OperationCanceledException){
                 snapshot="\nBackground readings unavailable.";

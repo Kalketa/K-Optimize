@@ -244,6 +244,36 @@ class TestSuite
             Check(data.Add(first,next,1,9,9)==1&&data.Add(next,next,1,9,9)==0);
             Check(data.Intervals==2&&data.Top().Single().Cpu==0.5);
         });
+        Test("Equal CPU contribution distinguishes one burst from repeat activity",()=>{
+            BackgroundSamples data=new();
+            Dictionary<int,Sample> Pair(int a,int b)=>new(){
+                {3,app with{Cpu=a*100000L*Environment.ProcessorCount}},
+                {5,app with{Id=5,Cpu=b*100000L*Environment.ProcessorCount}}};
+            data.Add(Pair(0,0),Pair(0,2),1,7,7);
+            data.Add(Pair(0,2),Pair(6,4),1,7,7);
+            data.Add(Pair(6,4),Pair(6,6),1,7,7);
+            var results=data.Top();
+            Check(results.Single(c=>c.Pid==3) is {Peak:6,Active:1,Observed:3,Cpu:2});
+            Check(results.Single(c=>c.Pid==5) is {Peak:2,Active:3,Observed:3,Cpu:2});
+        });
+        Test("Peak and activity exclude a changed foreground and reused process ID",()=>{
+            BackgroundSamples data=new();
+            var first=new Dictionary<int,Sample>{{3,app}};
+            var last=new Dictionary<int,Sample>{{3,app with{Cpu=app.Cpu+100000L*Environment.ProcessorCount}}};
+            data.Add(first,last,1,7,9);
+            data.Add(first,new(){{3,app with{Start=2}}},1,7,7);
+            data.Add(first,last,1,7,7);
+            Check(data.Top().Single() is {Active:1,Observed:1,Peak:1});
+        });
+        Test("An unobserved interval never appears as idle activity",()=>{
+            BackgroundSamples data=new();
+            var first=new Dictionary<int,Sample>{{3,app}};
+            var last=new Dictionary<int,Sample>{{3,app with{Cpu=app.Cpu+100000L*Environment.ProcessorCount}}};
+            data.Add(first,last,1,7,7);
+            var other=new Dictionary<int,Sample>{{5,app with{Id=5}}};
+            data.Add(other,other,1,7,7);
+            Check(data.Intervals==2&&data.Top().Single() is {Active:1,Observed:1,Peak:1,Cpu:0.5});
+        });
         Test("Missing readings have no delta",()=>Check(Comparison.Delta(null,2)=="—"&&Comparison.Delta(4,null)=="—"));
         Test("Signed memory and count changes",()=>Check(Comparison.Delta(4,2,"","0")=="−2"&&Comparison.Delta(100,2048,"bytes").StartsWith("+")));
         Test("New baseline clears stale comparison",()=>{

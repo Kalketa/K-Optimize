@@ -1,18 +1,19 @@
-# Validation report · K-Optimize 1.6.0
+# Validation report · K-Optimize 1.6.1
 
 ## Result
 
-**140 passed, 0 failed.** The Release build produced 0 compiler warnings and 0 errors. The self-contained executable also completed a separate `--verify` startup check with exit code 0.
+**143 passed, 0 failed.** The Release build produced 0 compiler warnings and 0 errors. The self-contained executable also completed a separate `--verify` startup check with exit code 0.
 
 The build ran on x64 Windows 11 with Microsoft .NET SDK 10.0.405 and 10.0.16 runtime packs. No Windows optimization, startup write, power-plan change, cleanup deletion, restore point or application termination was performed during development.
 
 ## Test method
 
-- A separate run passed **114 isolated checks**. Running `.\Build.ps1 -ReadOnlyChecks` includes **26 additional read-only checks** for a total of 140. The full run used `-Screenshots` to refresh the public WPF views.
+- A separate run passed **117 isolated checks**. Running `.\Build.ps1 -ReadOnlyChecks` includes **26 additional read-only checks** for a total of 143. The public screenshots show the 1.6.0 interface.
+- Version 1.6.1 adds three tests for CPU bursts and repeated activity at equal average usage, foreground and process identity changes, and missing intervals. The read-only run also exercises the updated Dry run and Compare views.
 - Version 1.6.0 checks two successive clicks on the actual home Dry run control with no prior inventory and no startup approvals. Both returned background readings, left the observed desktop flags unchanged and produced no optimization journal. A separate test activated Preview light, opened Custom effects and returned to the Desktop category. These tests invoke WPF events offscreen. They do not simulate mouse input or test live keyboard focus.
 - The host already had all nine visual effects disabled. Isolated fixtures exercised the cases with effects on, unavailable or pending restore, partial failure, cancellation, preview without writes, simulated Light desktop rollback, enum compatibility and quiet-session polling with and without a monitored game or power plan.
 - Tests use deterministic in-memory setting adapters for mutation and recovery, a scratch directory inside the workspace for real DPAPI and file interoperability checks, generated timing fixtures for CSV analysis and actual Windows providers for inspection. The tests never call Windows setting setters, a real System Restore request or the cleanup deletion path.
-- Published binary size was 140,129,298 bytes. SHA-256 was `F11E2BEEE0A85A6BB28644DE42DC0E8AE608A012681A1EEB0C69854273D69276`. Rebuilding with other tooling or runtime packs can change the checksum.
+- Published binary size was 140,129,298 bytes. SHA-256 was `C458706D20D39FF78BBF932AF30535653C6992B47D2B61AE7D6A26F9F52FE09E`. Rebuilding with other tooling or runtime packs can change the checksum.
 - Version 1.5.0 covers catalog uniqueness, fixed Settings links, matching publisher and path, process policy validation and simulated rollback, stale launch recovery, frame deltas, native client identity, manual preset dry runs, GPU measurements and offscreen layout for all 18 items. Direct changes to process power settings and real game captures were not tested. Opening the Settings window for desktop inspection yielded no accessible target. Vendor interfaces and actual Settings navigation require interactive validation.
 - Version 1.4.0 adds two live ten-second RAM checks including commit, page inputs, the low-memory signal and exact-path comparisons, offscreen RAM rendering and report discard. Isolated checks cover missing counters, commit arithmetic, polling schedules, startup command constraints, policy failures, encrypted preference storage and simulated browser rollback. The operating system cleanup tool was never launched. New browser rules require real-world validation on eligible PCs.
 - Version 1.3.1 adds processor identification fallback, multi-adapter selection, absent WMI and denied provider simulations, missing counter display, report privacy checks, a live display enumeration and WPF rendering with unavailable optional metrics. The three public images use real offscreen WPF views with generalized device and power labels. The dashboard graph contains 32 actual two-second samples. Only one physical PC was used.
