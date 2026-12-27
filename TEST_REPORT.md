@@ -8,7 +8,8 @@ The build ran on x64 Windows 11 with Microsoft .NET SDK 10.0.405 and 10.0.16 run
 
 ## Test method
 
-- The test runner contains 108 isolated checks and 22 additional Windows read-only checks. Run `.\Build.ps1 -ReadOnlyChecks` on a normal Windows user profile.
+- The default build ran **107 isolated checks**. Running `.\Build.ps1 -ReadOnlyChecks` on a normal Windows user profile includes **23 additional read-only checks** for a total of 130. The report bundled with v1.5.0 miscounted one read-only check as isolated.
+- A second build from the extracted v1.5.0 source archive used the same SDK and local package feed in a fresh directory. It produced the same executable SHA-256. All 107 default checks passed and the full run passed all 130 checks. This verifies the archive on the same PC and toolchain. Independent builds on other PCs still need verification.
 - Tests use deterministic in-memory setting adapters for mutation and recovery, a scratch directory inside the workspace for real DPAPI and file interoperability checks, generated timing fixtures for CSV analysis and actual Windows providers for inspection. The tests never call Windows setting setters, a real System Restore request or the cleanup deletion path.
 - Published binary size was 140,112,914 bytes. SHA-256 was `44703654EFCDBDCBE48A02BEC720077D48D70A2E584C470C8597F49964FDAB7E`. Rebuilding with other tooling or runtime packs can change the checksum.
 - Version 1.5.0 covers catalog uniqueness, fixed Settings links, matching publisher and path, process policy validation and simulated rollback, stale launch recovery, frame deltas, native client identity, manual preset dry runs, GPU measurements and offscreen layout for all 18 items. Direct changes to process power settings and real game captures were not tested. Opening the Settings window for desktop inspection yielded no accessible target. Vendor interfaces and actual Settings navigation require interactive validation.
