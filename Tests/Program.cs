@@ -1,6 +1,9 @@
 using KOptimize;
 using System.IO;
 using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Threading;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Diagnostics;
@@ -17,6 +20,11 @@ class TestSuite
     static Session Batch(params Target[] targets)=>new(Guid.NewGuid(),"Test",targets.Contains(Power),targets.Select(New).ToList());
     static void Check(bool ok){if(!ok)throw new Exception("assertion failed");}
     static void Throws(Action run){try{run();}catch{return;}throw new Exception("expected rejection");}
+    static IEnumerable<T> Find<T>(DependencyObject root) where T:DependencyObject{
+        if(root is T child)yield return child;
+        foreach(var element in LogicalTreeHelper.GetChildren(root).OfType<DependencyObject>())
+            foreach(var match in Find<T>(element))yield return match;
+    }
     static void Test(string name,Action body){
         try{body();Console.WriteLine("PASS  "+name);passed++;}
         catch(Exception e){Console.WriteLine("FAIL  "+name+"\n"+e);failed++;}
@@ -55,6 +63,54 @@ class TestSuite
     }
     [STAThread] static int Main(string[] args){
         Directory.CreateDirectory(Sandbox);
+        Test("Fresh profile has no startup dependency",()=>{
+            Options fresh=new();Check(fresh.Startup.Count==0&&!fresh.IncludeStartup);
+            Model model=new();
+            var session=DesktopPlan.Build(DesktopPreset.Quick,[],[],new(model.Steps.Add,_=>{}),default,_=>"On");
+            Check(session.Changes.Count==4&&session.Changes.All(c=>Effect.Known(c.Target.Kind)));
+            foreach(var c in session.Changes)model.Values[c.Target]="On";
+            model.Engine.Execute(session,true,default);
+            Check(!model.Intent&&!model.Point&&model.Writes==0&&model.Steps.Last().Success==4);
+        });
+        Test("Optimized desktop is a completed check with zero writes",()=>{
+            List<string> notes=[];List<Step> steps=[];
+            var s=DesktopPlan.Build(DesktopPreset.Quick,[],notes,new(steps.Add,_=>{}),default,_=>"Off");
+            Check(!s.Pending&&s.Changes.Count==0&&notes.Count==4&&steps.Last() is {Skipped:4,Done:4,Total:4});
+        });
+        Test("A failed read and an active backup preserve independent work",()=>{
+            var old=Batch(Menu);old.Changes.Single().Result="Applied";
+            List<Step> steps=[];
+            var s=DesktopPlan.Build(DesktopPreset.Quick,[old],[],new(steps.Add,_=>{}),default,
+                e=>e.Id==Kind.Animation?throw new UnauthorizedAccessException():"On");
+            Check(s.Changes.Count==2&&steps.Last() is {Success:2,Failed:1,Skipped:1,Done:4});
+            Check(s.Changes.All(c=>c.Target!=Animation&&c.Target!=Menu));
+        });
+        Test("Light desktop changes only its three effects and restores",()=>{
+            Model model=new();
+            var s=DesktopPlan.Build(DesktopPreset.Light,[],[],new(_=>{},_=>{}),default,_=>"On");
+            Check(s.Changes.Select(c=>c.Target.Kind).SequenceEqual(new[]{Kind.WindowDrag,Kind.ListScroll,Kind.DropShadow}));
+            foreach(var c in s.Changes)model.Values[c.Target]="On";
+            model.Engine.Execute(s,false,default);Check(model.Writes==3&&s.Pending);
+            model.Restore(s);Check(!s.Pending&&s.Changes.All(c=>model.Values[c.Target]=="On")&&model.Values[Startup]==Original);
+        });
+        Test("Desktop presets reject unexpected identifiers and unsupported values",()=>{
+            Throws(()=>DesktopPlan.Targets((DesktopPreset)40));
+            Check(DesktopPlan.Build(DesktopPreset.Light,[],[],new(_=>{},_=>{}),default,_=>"Unknown").Changes.Count==0);
+            Check((int)Kind.Eco==11&&(int)Kind.DropShadow==12);
+        });
+        Test("Cancel desktop checks before reading a setting",()=>{
+            int calls=0;
+            Throws(()=>DesktopPlan.Build(DesktopPreset.Quick,[],[],new(_=>{},_=>{}),new(true),_=>{calls++;return "On";}));
+            Check(calls==0);
+        });
+        Test("Quiet sessions stop idle polling but retain power and game watches",()=>{
+            var quiet=Batch(new Target(Kind.Sampling)) with{Gaming=true};
+            Check(!MainWindow.NeedsWatcher(quiet,0,false)&&MainWindow.NeedsWatcher(quiet,1,false));
+            Check(MainWindow.NeedsWatcher(null,1,true)&&!MainWindow.NeedsWatcher(null,1,false));
+            var ac=Batch(Power);ac.Changes[0].Result="Applied";
+            Check(MainWindow.NeedsWatcher(ac,0,false));ac.Changes[0].Result="Restored";
+            Check(!MainWindow.NeedsWatcher(ac,0,false));
+        });
         Sample app=new(3,"example",Path.Combine(Sandbox,"test.exe"),1,1,1,1,0,null,false);
         string Category(string path,string? signer=null,bool service=false,Options? o=null)=>ProcessClassifier.Classify(app with{Path=path},signer,service,false,o??new(),1).Item1;
         Test("Unknown is preserved",()=>Check(Category(app.Path)=="Unknown"));
@@ -553,6 +609,57 @@ class TestSuite
             var app=new Application();
             var view=new MainWindow(Sandbox,false);
             var dir=Path.Combine(Environment.CurrentDirectory,".build","views");Directory.CreateDirectory(dir);
+            Test("Home starts with one accordion and optional startup",()=>{
+                var categories=Find<Expander>(view.Body).ToArray();
+                Check(categories.Length==5&&categories.All(c=>!c.IsExpanded));
+                Check(!Find<Button>(view.Body).Any(b=>AutomationProperties.GetName(b)=="Disable approved"));
+                foreach(var category in categories){
+                    category.IsExpanded=true;
+                    Check(categories.Count(c=>c.IsExpanded)==1);
+                }
+                categories.Last().IsExpanded=false;
+            });
+            Test("Click home Dry run twice without a scan or startup approval",()=>{
+                var shell=new MainWindow(Path.Combine(Sandbox,"PreviewOnly"),false);
+                var initial=Effect.All.Select(e=>e.Read()).ToList();
+                foreach(int i in new[]{1,2}){
+                    var button=Find<Button>(shell.Body).Single(b=>AutomationProperties.GetName(b)=="Dry run");
+                    Check(button.IsEnabled);
+                    button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    var timeout=Stopwatch.StartNew();
+                    while(!shell.Body.IsEnabled&&timeout.Elapsed.TotalSeconds<20){
+                        shell.Dispatcher.Invoke(()=>{},DispatcherPriority.ApplicationIdle);
+                        Thread.Sleep(5);
+                    }
+                    Check(shell.Body.IsEnabled&&Find<TextBlock>(shell.Body).Any(b=>b.Text.Contains("Dry run complete.")&&b.Text.Contains("Background CPU")));
+                    Check(shell.HasReports);
+                    Check(Effect.All.Select(e=>e.Read()).SequenceEqual(initial));
+                    Check(!Directory.EnumerateFiles(Path.Combine(Sandbox,"PreviewOnly"),"*.kopt").Any());
+                }
+                shell.DiscardReports();Check(!shell.HasReports);
+                shell.Close();
+            });
+            Test("Light preview and category navigation work from a blank profile",()=>{
+                var shell=new MainWindow(Path.Combine(Sandbox,"LightPreview"),false);
+                void Click(string name){
+                    var button=Find<Button>(shell.Body).Single(b=>AutomationProperties.GetName(b)==name);
+                    Check(button.IsEnabled);
+                    button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                }
+                Find<Expander>(shell.Body).First().IsExpanded=true;
+                Click("Preview light");
+                var timeout=Stopwatch.StartNew();
+                while(!shell.Body.IsEnabled&&timeout.Elapsed.TotalSeconds<10){
+                    shell.Dispatcher.Invoke(()=>{},DispatcherPriority.ApplicationIdle);
+                    Thread.Sleep(5);
+                }
+                Check(shell.Body.IsEnabled&&Find<TextBlock>(shell.Body).Any(b=>b.Text.Contains("Light desktop")&&b.Text.Contains("Dry run complete.")));
+                Click("Custom effects");Check(shell.BackButton.Visibility==Visibility.Visible);
+                shell.BackButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Check(Find<Expander>(shell.Body).First().IsExpanded);
+                Check(!Directory.EnumerateFiles(Path.Combine(Sandbox,"LightPreview"),"*.kopt").Any());
+                shell.Close();
+            });
             for(int i=0;i<8;i++){
                 var surface=view.RenderForTest(i,report!.Device,snapshot!,report);
                 var bitmap=new RenderTargetBitmap(794,568,96,96,PixelFormats.Pbgra32);

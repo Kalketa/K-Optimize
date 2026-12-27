@@ -6,11 +6,11 @@ K-Optimize aims to be a free, open-source Windows PC optimizer for everyday use,
 
 The official project will keep its complete feature set, source, builds, backups and recovery tools free. No paid unlocks, subscriptions, advertisements, data sales or mandatory account. MIT permits independent redistribution and commercial use. Anyone can inspect and build the code. AI can help contributors write code and tests. Every change still needs human review, technical evidence and a recovery plan.
 
-## Available in the 1.5 test build
+## Available in the 1.6 test build
 
 | Need | What you can do today |
 |---|---|
-| Sluggish desktop | Measure CPU, RAM, disk activity and available GPU counters. Group process usage by executable. Compare two runs. |
+| Sluggish desktop | Preview desktop transitions and redraw options. Measure CPU, RAM, disk activity and available GPU counters. Group process usage by executable. Compare two runs. |
 | Slow sign-in | Inspect registrations, protect apps and reversibly exclude individually approved, recognized startup entries. |
 | Low memory or little disk space | Check memory pressure, compare private working sets and review old diagnostics for separate deletion. |
 | Gaming and streaming | Test temporary power and utility settings, review overlays one at a time and compare frame timing from PresentMon captures. |

@@ -10,7 +10,8 @@ record Effect(Kind Id,string Label,string Benefit,string Cost,uint Get,uint Set)
         new(Kind.Combo,"Drop-down animations","Open supported lists without sliding.","Abrupt list opening.",0x1004,0x1005),
         new(Kind.ListScroll,"Smooth list scrolling","Avoid drawing intermediate list positions.","Movement may feel less fluid.",0x1006,0x1007),
         new(Kind.Tooltip,"Tooltip animations","Display tooltips without a transition.","Hints appear more abruptly.",0x1016,0x1017),
-        new(Kind.WindowDrag,"Window contents during drag","Redraw only an outline while dragging supported windows.","Contents no longer follow the pointer.",0x26,0x25)
+        new(Kind.WindowDrag,"Window contents during drag","Redraw only an outline while dragging supported windows.","Contents no longer follow the pointer.",0x26,0x25),
+        new(Kind.DropShadow,"Classic drop shadows","Skip shadow drawing for compatible popups and menus.","Less visual separation. Modern windows may ignore this.",0x1024,0x1025)
     ];
     public static bool Known(Kind id)=>All.Any(x=>x.Id==id);
     public static Effect Find(Kind id)=>All.Single(x=>x.Id==id);

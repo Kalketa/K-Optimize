@@ -32,6 +32,6 @@ body:
     attributes:
       label: What did you try and what did you see?
       description: Include the page, steps, expected result and actual result. Remove identifying information from any error message.
-      placeholder: I ran Scan system, opened Optimize → Apps and previewed Gaming Mode. All three views loaded.
+      placeholder: I ran Dry run with no startup approvals, opened Details and expanded Gaming. All three worked.
     validations:
       required: true

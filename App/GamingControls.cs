@@ -13,9 +13,7 @@ public partial class MainWindow
     readonly Dictionary<GameOption,FramePair> gameFrames=[];
     void GamingTab(int tab,int index=0){gamingTab=tab;gameIndex=index;Go(2);}
     bool GamingNavigation(){
-        string[] labels=["My session","All overlays","Windows","Quick actions"];
-        var tabs=Spread(6,labels.Select((label,i)=>Act(label,()=>GamingTab(i),"",i==gamingTab?"#463A6B":"#20212B")).ToArray());
-        tabs.Margin=new(-3,0,-3,13);Put(tabs);
+        Heading.Text=gamingTab switch{1=>"All overlays",2=>"Gaming settings",3=>"Quick actions",_=>"Gaming Mode"};
         if(gamingTab==0)return false;
         var group=gamingTab switch{1=>GamingCatalog.Overlays,2=>GamingCatalog.Windows,_=>GamingCatalog.Presets};
         var entry=group[gameIndex];

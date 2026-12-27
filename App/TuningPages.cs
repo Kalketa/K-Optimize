@@ -13,18 +13,11 @@ public partial class MainWindow
         Go(1);
     }
     void OptimizePage(){
-        if(report!=null&&!ReferenceEquals(report,lastReview)){
-            lastReview=report;
-            reviewTab=1;
-        }
-        Header(Act("RAM check",()=>SelectReview(6),"\uE7F4",reviewTab==6?"#463A6B":""),new Border{Width=7},
-            Act(report==null?"Scan system":"Scan again",Scan,"\uE721",Accent));
-        string[] titles=["Profiles","Processes","Device","Windows","Compare","Apps"];
-        var tabs=Spread(5,titles.Select((label,index)=>
-            Act(label,()=>SelectReview(index),"",reviewTab==index?"#463A6B":"#20212B")).ToArray());
-        tabs.Margin=new(-2,0,-2,14);
-        Put(tabs);
+        Heading.Text=reviewTab switch{1=>"Processes",2=>"Device",3=>"Windows",4=>"Compare",5=>"Apps",6=>"RAM check",7=>"Custom",_=>"Optimize"};
+        if(reviewTab is 0 or 1 or 2 or 5)
+            Header(Act(report==null?"Scan system":"Scan again",Scan,"\uE721"));
         switch(reviewTab){
+            case 0:SimpleHome();return;
             case 1:ResourcePage();return;
             case 2:DevicePage();return;
             case 3:WindowsPage();return;
@@ -32,18 +25,17 @@ public partial class MainWindow
             case 5:AppsPage();return;
             case 6:MemoryPage();return;
         }
-        bool canEdit=gaming==null;
-        if(!canEdit)Put(Card(Pair(Txt("Temporary gaming settings are active.",13,Aqua),Act("Open Restore",()=>Go(5)))));
-        var safe=Stack(Pair(Txt("Safe optimization",15,Bright,true),Txt("Recommended",12,Aqua,true)),
-            Note("Only startup entries you approve can change. Open applications and Windows services stay running."),
-            Divider(),Pair(Txt(options.Startup.Count+" approved for next sign-in",12,Dim),Act("Manage startup",()=>Go(3),"\uE8B7")),
-            Divider(),Spread(9,Act("Dry run",()=>Preview(false),"\uE9D9"),Act("Safe optimize",()=>StartProfile(false),"\uE945",Accent,canEdit)));
-        Put(Card(safe));
-        var custom=Stack(Pair(Txt("Custom",15,Bright,true),Txt(options.CustomEffects.Count+" effects selected",12,Aqua,true)),
-            Choice("Include approved startup entries",options.IncludeStartup,x=>options.IncludeStartup=x,canEdit),
-            Note("Only selected effects change. They persist until restored. No restart required.",Faint),
-            Divider(),Spread(9,Act("Dry run",()=>Preview(false,true),"\uE9D9"),Act("Apply custom",()=>StartProfile(false,true),"\uE945",Accent,canEdit)),
-            EffectsList(options.CustomEffects,canEdit));
+        bool canEdit=CanStart;
+        if(!canEdit)Put(Card(Pair(Txt("Review outstanding sessions before applying.",13,Aqua),Act("Open Restore",()=>Go(5)))));
+        bool chosen=options.CustomEffects.Count!=0||options.IncludeStartup&&options.Startup.Count>0;
+        var custom=Stack(Pair(Txt("Desktop effects",15,Bright,true),Txt(options.CustomEffects.Count+" selected",12,Aqua,true)),
+            Note("Choose the effects to reduce. Changes last until restored. No restart required."));
+        if(options.Startup.Count>0)
+            custom.Children.Add(Choice($"Include {options.Startup.Count} approved startup entries",options.IncludeStartup,x=>options.IncludeStartup=x,canEdit));
+        custom.Children.Add(Divider());
+        custom.Children.Add(Spread(9,Act("Dry run",()=>Preview(false,true),"\uE9D9","",chosen),
+            Act("Apply custom",()=>StartProfile(false,true),"\uE945",Accent,canEdit&&chosen)));
+        custom.Children.Add(EffectsList(options.CustomEffects,canEdit));
         Put(Card(custom));
     }
     static Dictionary<Kind,string> ReadEffects()=>KOptimize.Effect.All.ToDictionary(x=>x.Id,x=>TryRead(x.Read,"Unavailable"));
@@ -136,9 +128,12 @@ public partial class MainWindow
         if(GamingNavigation())return;
         var running=gaming;
         var prefs=options.SelectedGame;
-        bool edit=running==null;
+        bool edit=CanStart;
+        bool quiet=running==null&&!prefs.PerformancePlan&&!prefs.PauseCharts&&prefs.Effects.Count==0;
         if(running!=null)Header(Act("End and restore",()=>Restore(running),"\uE777",Accent));
-        else Header(Act("Dry run",()=>Preview(true),"\uE9D9"),new Border{Width=8},Act("Enable",()=>StartProfile(true),"\uE7FC",Accent));
+        else if(quiet)Header(Act("Preview",()=>QuietRun(true),"\uE9D9"),new Border{Width=8},Act("Quiet utility",()=>QuietRun(false),"\uE7FC",Accent,edit));
+        else Header(Act("Dry run",()=>Preview(true),"\uE9D9"),new Border{Width=8},Act("Enable",()=>StartProfile(true),"\uE7FC",Accent,edit));
+        if(quiet)Put(Card(Txt("Quiet utility pauses charts and requests efficient scheduling for K-Optimize only, where supported. Choose settings below to use your own profile.",12,Aqua),11));
         Put(Card(Stack(Pair(Txt(running?.Profile??(options.Streaming?"Streaming preferences":"Gaming preferences"),15,Bright,true),Txt(edit?"Ready to review":"Active",12,Aqua,true)),
             Choice("Gaming + Streaming",options.Streaming,x=>options.Streaming=x,edit),
             Note("Each profile saves its own selections. Both keep apps, voice, launchers, OBS, NVENC, capture devices and overlays running.",Dim,3),
@@ -188,7 +183,7 @@ public partial class MainWindow
         return group;
     }
     void SettingsPage(){
-        Header(Act("Protect app",()=>AddPath(false),"\uE710",Accent));
+        Header(Act("Logs",()=>Go(7),"\uE9D5"),new Border{Width=8},Act("Protect app",()=>AddPath(false),"\uE710",Accent));
         Put(Card(Stack(Choice("Reduce dashboard polling",options.SlowDashboard,on=>{options.SlowDashboard=on;nextDashboard=0;}),
             Note("Update charts every six seconds instead of two. This reduces sampling work but can miss short spikes. Game and power checks keep their normal interval.",Dim,2))));
         Put(Card(Stack(Txt("Protected applications",15,Bright,true),
@@ -210,6 +205,6 @@ public partial class MainWindow
         Section("About K-Optimize");
         Put(Card(Stack(Txt("K-Optimize   ·   "+(typeof(MainWindow).Assembly.GetName().Version?.ToString(3)??"Windows x64"),13,Bright,true),
             Note("Portable Windows x64 application. No service, scheduled monitor or telemetry. Automatic detection ends when you quit."),
-            Divider(),Pair(Txt("Manage automatic detection and session notifications.",12,Dim),Act("Gaming Mode",()=>Go(2),"\uE7FC")))));
+            Divider(),Pair(Txt("Manage automatic detection and session notifications.",12,Dim),Act("Gaming Mode",()=>GamingTab(0),"\uE7FC")))));
     }
 }

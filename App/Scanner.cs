@@ -296,8 +296,8 @@ record ScanReport(Hardware Device,List<StartupItem> Startup,List<ProcessRow> Pro
 record Measurement(double? Cpu,double? Background,double Used,double Available,int Processes,double? Disk,int? Startup)
 {
     public double? Gpu {get;init;}
-    public static Measurement Take(ProgressReporter progress,string label,CancellationToken token,BackgroundSamples? contributors=null,bool withGpu=false){
-        const int N=10;
+    public static Measurement Take(ProgressReporter progress,string label,CancellationToken token,BackgroundSamples? contributors=null,bool withGpu=false,bool quickCheck=false){
+        int N=quickCheck?3:10;
         contributors??=new BackgroundSamples();
         progress.Phase(label,N);
         using var monitor=new PerformanceMonitor(withGpu);
@@ -314,7 +314,7 @@ record Measurement(double? Cpu,double? Background,double Used,double Available,i
             var fg=SystemScanner.Foreground();
             if(contributors.Add(last,now,interval,fg,active) is double value)bg.Add(value);
             last=now;active=fg;
-            if(i==N-1){
+            if(!quickCheck&&i==N-1){
                 bool partial=false;
                 var entries=StartupManager.Scan(new(),_=>partial=true,false);
                 if(!partial)count=entries.Count(x=>x.State is "Registered" or "Enabled*");

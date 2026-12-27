@@ -2,6 +2,47 @@
  Title="K-Optimize" Width="796" Height="570" MinWidth="755" MinHeight="525" WindowStartupLocation="CenterScreen" Background="#111218" Foreground="#F3F4FC" FontFamily="Segoe UI" FontSize="13" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
  <WindowChrome.WindowChrome><WindowChrome CaptionHeight="34" CornerRadius="10" GlassFrameThickness="0" ResizeBorderThickness="6"/></WindowChrome.WindowChrome>
  <Window.Resources>
+  <Style x:Key="Category" TargetType="Expander">
+   <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+   <Setter Property="IsTabStop" Value="False"/>
+   <Setter Property="Template">
+    <Setter.Value>
+     <ControlTemplate TargetType="Expander">
+      <StackPanel>
+       <ToggleButton IsChecked="{Binding IsExpanded, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}"
+                     Content="{TemplateBinding Header}" Cursor="Hand"
+                     AutomationProperties.Name="{Binding Path=(AutomationProperties.Name), RelativeSource={RelativeSource TemplatedParent}}">
+        <ToggleButton.Template>
+         <ControlTemplate TargetType="ToggleButton">
+          <Border x:Name="Row" Background="Transparent" CornerRadius="7" Padding="12,0" MinHeight="49">
+           <DockPanel VerticalAlignment="Center">
+            <TextBlock DockPanel.Dock="Right" x:Name="Chevron" FontFamily="Segoe MDL2 Assets" Text="&#xE70D;"
+                       Margin="16,0,2,0" VerticalAlignment="Center" FontSize="13" Foreground="#A6A9C3"/>
+            <ContentPresenter VerticalAlignment="Center"/>
+           </DockPanel>
+          </Border>
+          <ControlTemplate.Triggers>
+           <Trigger Property="IsChecked" Value="True">
+            <Setter TargetName="Chevron" Property="Text" Value="&#xE70E;"/>
+            <Setter TargetName="Chevron" Property="Foreground" Value="#64DBD9"/>
+            <Setter TargetName="Row" Property="Background" Value="#29273D"/>
+           </Trigger>
+           <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Row" Property="Background" Value="#303141"/></Trigger>
+           <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Row" Property="Background" Value="#393954"/></Trigger>
+           <Trigger Property="IsPressed" Value="True"><Setter TargetName="Row" Property="Background" Value="#49465D"/></Trigger>
+          </ControlTemplate.Triggers>
+         </ControlTemplate>
+        </ToggleButton.Template>
+       </ToggleButton>
+       <ContentPresenter x:Name="Options" Margin="12,10,12,15" Visibility="Collapsed"/>
+      </StackPanel>
+      <ControlTemplate.Triggers>
+       <Trigger Property="IsExpanded" Value="True"><Setter TargetName="Options" Property="Visibility" Value="Visible"/></Trigger>
+      </ControlTemplate.Triggers>
+     </ControlTemplate>
+    </Setter.Value>
+   </Setter>
+  </Style>
   <Style TargetType="Button">
    <Setter Property="Background" Value="#2B2C39"/><Setter Property="Foreground" Value="#F4F4FE"/><Setter Property="Padding" Value="13,9"/><Setter Property="Cursor" Value="Hand"/><Setter Property="FontWeight" Value="SemiBold"/>
    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
@@ -58,9 +99,11 @@
     <Button Style="{StaticResource Chrome}" Click="Maximize" Content="&#xE922;" ToolTip="Maximize or restore"/>
     <Button Style="{StaticResource Chrome}" Click="Exit" Content="&#xE8BB;" ToolTip="Close"/>
    </StackPanel>
-   <Grid Grid.Row="1" Margin="23,3,23,17"><TextBlock x:Name="Heading" FontWeight="SemiBold" FontSize="25"/>
-    <StackPanel x:Name="HeaderTools" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Right"/>
-   </Grid>
+   <DockPanel Grid.Row="1" Margin="23,3,23,17">
+    <Button x:Name="BackButton" Content="&#xE72B;" Click="BackToMenu" Margin="0,0,10,0" Padding="9,7" FontFamily="Segoe MDL2 Assets"/>
+    <StackPanel DockPanel.Dock="Right" x:Name="HeaderTools" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Right"/>
+    <TextBlock x:Name="Heading" FontWeight="SemiBold" FontSize="25" TextTrimming="CharacterEllipsis"/>
+   </DockPanel>
    <ScrollViewer Grid.Row="2" x:Name="Scroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
     <StackPanel x:Name="Body" Margin="23,0,23,16"/>
    </ScrollViewer>

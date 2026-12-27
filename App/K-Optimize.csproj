@@ -9,7 +9,7 @@
     <RootNamespace>KOptimize</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>mark.ico</ApplicationIcon>
-    <Version>1.5.0</Version>
+    <Version>1.6.0</Version>
     <Authors>K-Optimize contributors</Authors>
     <Copyright>Copyright (c) 2026 K-Optimize contributors</Copyright>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>

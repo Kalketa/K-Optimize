@@ -79,16 +79,18 @@ public partial class MainWindow:Window
     internal MainWindow(string folder,bool initialize){
         store=new(folder);
         InitializeComponent();
-        for(int i=0;i<Titles.Length;i++){
+        foreach(int i in new[]{1,0,5,6}){
             int next=i;
             var content=new StackPanel{Orientation=Orientation.Horizontal};
             content.Children.Add(new TextBlock{Text=Icons[i],FontFamily=new FontFamily("Segoe MDL2 Assets"),FontSize=15,VerticalAlignment=VerticalAlignment.Center,Width=25});
             content.Children.Add(new TextBlock{Text=Titles[i],FontSize=12,VerticalAlignment=VerticalAlignment.Center});
             var button=new Button{Content=content,HorizontalContentAlignment=HorizontalAlignment.Left,Padding=new Thickness(10,10,0,10),Margin=new Thickness(0,0,0,4)};
             System.Windows.Automation.AutomationProperties.SetName(button,Titles[i]);
-            button.Click+=(_,_)=>Go(next);Nav.Children.Add(button);
+            button.Tag=next;
+            button.Click+=(_,_)=>{if(next==1)SelectReview(0);else Go(next);};
+            Nav.Children.Add(button);
         }
-        Go(0);
+        Go(1);
         if(!initialize)return;
         paint.Tick+=(_,_)=>Paint();
         timer.Tick+=async (_,_)=>await Tick();
@@ -126,11 +128,13 @@ public partial class MainWindow:Window
         if(!dashboard&&!sampling){
             monitor?.Dispose();monitor=null;nextDashboard=0;
         }
-        bool watch=gaming!=null||(!blocked&&configuredAuto&&options.Automatic&&options.Games.Count>0);
+        bool watch=NeedsWatcher(gaming,options.Games.Count,!blocked&&configuredAuto&&options.Automatic);
         int seconds=PollSeconds(dashboard,options.SlowDashboard,watch);
         if(seconds==0){timer.Stop();return;}
         timer.Interval=TimeSpan.FromSeconds(seconds);timer.Start();
     }
+    internal static bool NeedsWatcher(Session? active,int games,bool automatic)=>
+        games>0&&(active!=null||automatic)||active?.Changes.Any(c=>c.Target.Kind==Kind.Power&&c.Result=="Applied")==true;
     async void ClosingWindow(object? s,CancelEventArgs e){
         if(allowClose)return;
         if(busy){e.Cancel=true;cancel?.Cancel();return;}
@@ -148,8 +152,9 @@ public partial class MainWindow:Window
         Profile.Text=gaming?.Profile??history.FirstOrDefault(x=>x.Pending&&!x.Gaming)?.Profile??"Safe";
         for(int i=0;i<Nav.Children.Count;i++){
             var b=(Button)Nav.Children[i];
-            b.Background=i==page?new SolidColorBrush(Color.FromRgb(54,46,80)):Brushes.Transparent;
-            b.Foreground=i==page?new SolidColorBrush(Color.FromRgb(196,174,255)):new SolidColorBrush(Color.FromRgb(180,182,201));
+            bool selected=(int)b.Tag==(page switch{2 or 3 or 4=>1,7=>6,_=>page});
+            b.Background=selected?new SolidColorBrush(Color.FromRgb(54,46,80)):Brushes.Transparent;
+            b.Foreground=selected?new SolidColorBrush(Color.FromRgb(196,174,255)):new SolidColorBrush(Color.FromRgb(180,182,201));
         }
         RenderPage(page);
         ScheduleMonitoring();
@@ -292,7 +297,7 @@ public partial class MainWindow:Window
         await Task.Run(()=>Refresh(p));
         summary=$"{data.Processes.Count} processes • {data.Startup.Count} registrations • {data.Warnings.Count} warnings. No changes.";
         store.Log(summary);
-        if(page==0)page=1;
+        if(page==0||page==1&&reviewTab==0){page=1;reviewTab=1;}
     });
     void Preview(bool game,bool custom=false)=>_=ApplyAsync(game,custom,true,false);
     void StartProfile(bool game,bool custom=false){
@@ -300,26 +305,35 @@ public partial class MainWindow:Window
         _=ApplyAsync(game,custom,false,false);
     }
     static string Describe(Change c)=>OptimizationEngine.Label(c)+"   •   "+(c.Target.Kind==Kind.Startup?"Registered → disabled":c.Before+" → "+c.After);
-    Task ApplyAsync(bool game,bool custom,bool preview,bool auto,Options? automaticProfile=null,ManualPreset preset=ManualPreset.None)=>Work(preview?"Dry run":game?"Gaming session":"Optimize",async(p,t)=>{
+    Task ApplyAsync(bool game,bool custom,bool preview,bool auto,Options? automaticProfile=null,ManualPreset preset=ManualPreset.None,DesktopPreset? desktop=null)=>Work(preview?"Dry run":game?"Gaming session":"Optimize",async(p,t)=>{
+        ForgetPreview();
+        Require(desktop==null||!auto&&!game&&!custom&&preset==ManualPreset.None,"Choose one manual preset.");
         Require(!auto||preset==ManualPreset.None,"This preset requires manual approval.");
         Require(preview||(!blocked&&!HasRecovery&&gaming==null),"Restore outstanding sessions or resolve backup errors first.");
         var notes=new List<string>();
-        var selected=automaticProfile??options;
-        var s=await Task.Run(()=>Planner.Build(selected,game,custom,history,m=>{notes.Add(m);p.Note(m);},preset));
+        var selected=desktop!=null?new Options():automaticProfile??options;
+        var s=await Task.Run(()=>desktop is DesktopPreset choice
+            ?DesktopPlan.Build(choice,history,notes,p,t,e=>e.Read())
+            :Planner.Build(selected,game,custom,history,m=>{notes.Add(m);p.Note(m);},preset),t);
+        t.ThrowIfCancellationRequested();
+        int unavailable=p.Failed;
         if(s.Changes.Count==0){
-            summary="No eligible changes. "+(preset!=ManualPreset.None?"This action is unavailable or already active.":game?"Review temporary options in Gaming Mode.":"Approve optional startup items or choose Custom.");
+            if(desktop is {} emptyPreset){await DesktopResult(emptyPreset,s,notes,0,unavailable,preview,p,t);return;}
+            summary=(preview?"Dry run complete. ":"")+"No changes made. "+(notes.Count>0?"No selected change is available.":game?"The gaming profile is empty.":custom?"No desktop effects selected.":"No optional startup changes selected.");
             store.Log(summary);
-            if(!auto){page=game?2:1;reviewTab=0;lastReview=report;Alert(summary+"\n"+string.Join("\n",notes));}
+            if(!auto)Alert(summary+"\n"+string.Join("\n",notes));
             return;
         }
         var engine=new OptimizationEngine(store,tg=>new WindowsOptimization(tg,selected,game),Wmi.RestorePoint,p);
         string info=s.Profile+"\n\n"+string.Join("\n",s.Changes.Select(c=>Describe(c)+"\n"+c.Reason))+"\n\n"+string.Join("\n",notes);
         if(preview){
             await Task.Run(()=>engine.Execute(s,true,t),t);Paint();
+            t.ThrowIfCancellationRequested();
+            if(desktop is {} previewPreset){await DesktopResult(previewPreset,s,notes,p.Successful,unavailable+p.Failed,true,p,t);return;}
             Alert("Preview only • no changes\n"+info+"\n"+Trace.Text);return;
         }
         Paint();
-        if(!auto&&!Confirm(info+(game?"\nTemporary until restored. Power use may rise.":"\nSaved until restored. Sign-in changes apply next logon.")+"\n\nApply these changes?"))return;
+        if(!auto&&!Confirm(info+(game?"\nTemporary until restored. Power use may rise.":desktop!=null?"\nLow risk · No restart. Undo in Restore. Startup stays unchanged.":"\nSaved until restored. Sign-in changes apply next logon.")+"\n\nApply these changes?"))return;
         if(game&&!auto&&options.Games.Count>0){
             bool running=await Task.Run(()=>SystemScanner.Playing(options.Games,out _));
             watcher.ManualStart(running);
@@ -379,6 +393,7 @@ public partial class MainWindow:Window
         var items=RestoreSelection.Select(history,session,single,auto,confirmed);
         if(items.Count==0){if(!auto)Alert("Nothing to restore.");return;}
         if(!auto&&!confirmed&&!Confirm("Restore the original values? Newer conflicting values are preserved.\n\n"+string.Join("\n",items.Select(x=>Describe(x.c)+"  (undo)"))))return;
+        ForgetPreview();
         await Task.Run(()=>{
             var engine=new OptimizationEngine(store,tg=>new WindowsOptimization(tg,options,tg.Kind==Kind.Power||items.Any(i=>i.c.Target==tg&&i.s.Gaming)),Wmi.RestorePoint,p);
             engine.Restore(items,t);Refresh(p);

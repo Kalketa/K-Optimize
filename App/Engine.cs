@@ -27,7 +27,7 @@ record Options
     public bool Automatic {get;set;}
     public bool Notify {get;set;}=true;
     public bool SlowDashboard {get;set;}
-    public bool IncludeStartup {get;set;}=true;
+    public bool IncludeStartup {get;set;}
     public List<Kind> CustomEffects {get;init;}=[];
     public GamePreferences? Play {get;set;}
     public GamePreferences? Broadcast {get;set;}
@@ -51,7 +51,7 @@ record Options
             Games.Distinct(StringComparer.OrdinalIgnoreCase).Count()==Games.Count,"Invalid game profile assignment.");
     }
 }
-enum Kind { Animation, Menu, Power, Startup, WindowMotion, SelectionFade, Combo, ListScroll, Tooltip, WindowDrag, Sampling, Eco }
+enum Kind { Animation, Menu, Power, Startup, WindowMotion, SelectionFade, Combo, ListScroll, Tooltip, WindowDrag, Sampling, Eco, DropShadow }
 record Target(Kind Kind,string Name="");
 record Change(Guid Id,Target Target,string Before,string After,string Reason)
 {
@@ -153,6 +153,8 @@ record Step(string Category,string Item,int Done,int Total,int Success,int Skipp
 sealed class ProgressReporter(Action<Step> publish,Action<string> log)
 {
     int done,ok,skip,fail,total;
+    internal int Successful=>ok;
+    internal int Failed=>fail;
     string category="",item="";
     public void Phase(string name,int count){category=name;total=count;done=ok=skip=fail=0;Current("Starting");}
     public void Current(string name){item=name;Send("");}

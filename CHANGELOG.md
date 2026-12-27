@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.6.0
+
+- Fixed the first-run dead end. Dry run checks four desktop preferences with zero startup approvals. The result also includes a three-second background check. Details lists measured CPU contributors.
+- Replaced the profile and gaming tab bars with five expandable categories. The sidebar has four destinations. Advanced views have a back button.
+- Added Quick desktop and Light desktop. Both require confirmation and save changes for Restore. Classic drop shadows are available separately in Custom effects.
+- Quiet utility sessions stop the idle timer when there is no game or power plan to watch. Game detection and power recovery retain their checks.
+- Startup approvals remain separate. Existing preferences are preserved. Fresh Custom profiles start with startup integration off.
+
 ## 1.5.0
 
 - Published a [roadmap](ROADMAP.md) for a free, open-source PC optimizer across everyday work, gaming, streaming and development.

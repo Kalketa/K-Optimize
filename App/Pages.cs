@@ -86,6 +86,9 @@ public partial class MainWindow
         return grid;
     }
     void RenderPage(int page){
+        BackButton.Visibility=page is 2 or 3 or 4 or 7||page==1&&reviewTab!=0?Visibility.Visible:Visibility.Collapsed;
+        BackButton.ToolTip=page==7?"Back to Settings":"Back to Optimize";
+        AutomationProperties.SetName(BackButton,BackButton.ToolTip.ToString());
         switch(page){
             case 0: DashboardPage();break;
             case 1: OptimizePage();break;
@@ -191,11 +194,12 @@ public partial class MainWindow
         if(DashboardSampling.Paused)pressureLabel.Text="Charts paused during play";
         var game=gaming;
         var gameAction=game!=null?Act("End gaming mode",()=>Restore(game),"\uE7FC","#3C365C"):
-            Act("Enable gaming mode",()=>StartProfile(true),"\uE7FC","#3C365C");
-        var restore=Act("Restore changes",()=>Go(5),"\uE777");
-        var safe=Act("Safe optimize",()=>StartProfile(false),"\uE945",Accent,game==null);
-        safe.MinHeight=42;
-        Put(Spread(9,safe,gameAction,restore));
+            Act("Quiet utility",()=>QuietRun(false),"\uE7FC","#3C365C",!blocked&&!HasRecovery);
+        if(game==null)gameAction.ToolTip="Pause dashboard charts and use efficient scheduling for K-Optimize where supported.";
+        var dry=Act("Dry run",()=>QuickRun(true),"\uE9D9",Accent);
+        dry.ToolTip="Preview desktop transitions. No startup selection needed.";
+        dry.MinHeight=42;
+        Put(Spread(9,dry,Act("Optimize",()=>SelectReview(0),"\uE945"),gameAction));
         var last=history.FirstOrDefault(x=>x.Changes.Any(c=>c.Pending||c.Result=="Restored"));
         var footer=Pair(Txt("Last optimization    "+(last?.Time.LocalDateTime.ToString("g")??"Never"),12,Dim),
             Txt("Review before applying",12,Faint));

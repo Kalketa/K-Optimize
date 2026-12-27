@@ -62,7 +62,9 @@ public partial class MainWindow
             })));
         }
         approved.Children.Add(Divider());
-        approved.Children.Add(Spread(9,Act("Dry run",()=>Preview(false),"\uE9D9"),Act("Disable approved",()=>StartProfile(false),"\uE7E8",Accent,gaming==null&&options.Startup.Count!=0)));
+        if(options.Startup.Count>0)
+            approved.Children.Add(Spread(9,Act("Preview startup",()=>Preview(false),"\uE9D9"),Act("Disable approved",()=>StartProfile(false),"\uE7E8",Accent,gaming==null)));
+        else approved.Children.Add(Act("Back to Optimize",()=>SelectReview(0),"\uE72B"));
         Put(Card(approved));
         var pending=history.SelectMany(s=>s.Changes.Where(c=>c.Target.Kind==Kind.Startup&&c.Pending).Select(c=>(s,c))).ToList();
         if(pending.Count>0){

@@ -1,5 +1,9 @@
 # Safety and recovery
 
+## First run
+
+Use **Dry run** immediately. It needs no startup approval. It reads desktop preferences and briefly samples CPU, RAM and disk activity. It writes local activity logs only. CPU leaders stay in memory and disappear when you clear reports or exit. The two desktop presets never edit startup entries. Check the exact list in the confirmation before applying. Restore any new shadow preference with version 1.6 or later.
+
 ## Authority
 
 K-Optimize runs as the invoking user. It requests no elevation and never installs a service, task, startup monitor, hardware driver or security exception. Permissions, policies and platform support are honored. The process identity scanner opens limited query handles for metadata and resource counters. It does not read game memory or inject code. Games are identified by an exact path in the current Windows session.

@@ -1,6 +1,6 @@
 # Available changes
 
-No Windows changes are selected on a fresh install. Review each proposed value before applying it. No option requires a reboot. The effects below are desktop preferences. None promises higher game FPS.
+The first screen offers two fixed, manual desktop presets. **Quick desktop** checks control, minimize/restore, menu and drop-down animations. **Light desktop** checks full-window dragging, smooth list scrolling and classic drop shadows. Neither preset inherits startup approvals or changes the saved profile. Both skip settings already off, unavailable or tracked by an active backup. Review each proposed value before applying it. No option requires a reboot. The effects below are desktop preferences. None promises higher game FPS.
 
 | Profile and scope | Required state and proposed change | Plausible benefit | Tradeoff and risk | Recovery |
 |---|---|---|---|---|
@@ -13,6 +13,7 @@ No Windows changes are selected on a fresh install. Review each proposed value b
 | Lists | Smooth scrolling On → Off | Skip intermediate list frames | Low. Scrolling can feel less fluid. | Restore prior flag. |
 | Tooltips | Animation On → Off | Remove tooltip transitions | Low. More abrupt hints. | Restore prior flag. |
 | Window dragging | Show content while dragging On → Off | Limit redraws in compatible windows | Low. An outline replaces live contents during drag. | Restore full-window dragging. |
+| Classic drop shadows | On → Off | Skip drawing shadows on supported popups | Low. Less depth on compatible windows. Modern windows may ignore this preference. | Restore the previous [SystemParametersInfo flag](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-systemparametersinfow) via Restore. |
 | Gaming profiles, dashboard | Running → Paused | Avoid periodic K-Optimize dashboard sampling | Low. Charts become unavailable. Exit and AC detection remain active. | Resume on restore or process restart. |
 | Gaming or Gaming + Streaming, power plan | A different existing scheme → built-in High performance GUID if available on AC without battery saver | Some workloads may respond differently under load | Moderate. Higher heat, fan noise and power use are possible. A plan may have been customized outside the app. | Restore the original GUID only while the applied scheme is still current and both exist. |
 | Cleanup only | Selected, rechecked local crash dumps and recognized WER diagnostics older than 30 days → permanently removed | Reclaims the size of disposable files, subject to filesystem allocation | Moderate. Dumps can be important for troubleshooting. | No rollback. A separate deletion confirmation is mandatory. |
@@ -75,7 +76,7 @@ Per-game profile assignment selects one of the two existing checklists for autom
 
 The Apps view and Startup Manager filters operate on the scan snapshot. They do not change Windows. Resource totals do not determine startup eligibility. Filtering the list leaves all approvals in scope.
 
-The eight effects use documented SystemParametersInfo calls. **Custom** persists only the selected effects and can exclude previously approved startup entries. **Gaming Mode** and **Gaming + Streaming** store separate choices and use nonpersistent effect changes. Either mode skips effects already off or unavailable. Some applications ignore these system preferences. Automatic activation is off by default. Windows permissions and effective policy always take precedence.
+The nine effects use documented SystemParametersInfo calls. **Custom** persists only the selected effects and can exclude previously approved startup entries. **Gaming Mode** and **Gaming + Streaming** store separate choices and use nonpersistent effect changes. Either mode skips effects already off or unavailable. Some applications ignore these system preferences. Automatic activation is off by default. Windows permissions and effective policy always take precedence.
 
 The editable protection list and game list exclude paths from startup actions. Accepted current-user Run registrations are Spotify, Zoom, Opera Stable, Opera Browser Assistant, Opera GX Stable, Opera GX Browser Assistant, Telegram Desktop, Viber and Signal. Each requires explicit approval, an exact name, the quoted expected local path, an approved argument combination and an embedded trusted matching publisher. Application versions and installation locations vary. A rule is not a guarantee of eligibility. The catalog is in [App/Optimizations.cs](App/Optimizations.cs). The browser helper and browser launch are independent. Neither targets updater tasks. Messenger notifications or calls may wait until you open the app.
 

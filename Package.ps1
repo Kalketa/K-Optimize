@@ -3,7 +3,7 @@ param()
 $ErrorActionPreference='Stop'
 Set-Location -LiteralPath $PSScriptRoot
 Add-Type -AssemblyName System.IO.Compression.FileSystem
-$folder=Join-Path $PSScriptRoot 'Release\K-Optimize\1.5.0'
+$folder=Join-Path $PSScriptRoot 'Release\K-Optimize\1.6.0'
 $exe=Join-Path $folder 'K-Optimize.exe'
 $expected=(Get-Content -LiteralPath (Join-Path $folder 'SHA256.txt') -Raw).Split(' ')[0]
 if ($expected -notmatch '^[A-Fa-f0-9]{64}$') {throw 'Build the portable binary first.'}
@@ -18,8 +18,8 @@ $files=Get-ChildItem App,Tests -File | Where-Object Extension -In '.cs','.xaml',
 $files+=Get-Item -LiteralPath ($docs+@('Build.ps1','Package.ps1','.gitignore','.gitattributes','SECURITY.md','CONTRIBUTING.md','ROADMAP.md'))
 $files+=Get-Item -LiteralPath 'docs/banner.svg','docs/dashboard.png','docs/gaming.png','docs/profiles.png','docs/cleanup.png','docs/quick-actions.png','.github/ISSUE_TEMPLATE/test-report.yml'
 $release=Join-Path $PSScriptRoot 'Release'
-$sourceZip=Join-Path $release 'K-Optimize-1.5.0-source.zip'
-$portableZip=Join-Path $release 'K-Optimize-1.5.0-win-x64.zip'
+$sourceZip=Join-Path $release 'K-Optimize-1.6.0-source.zip'
+$portableZip=Join-Path $release 'K-Optimize-1.6.0-win-x64.zip'
 function Write-ProjectArchive {
     param([string]$Path,[object[]]$Items,[string]$Root)
     $tmp=Join-Path $release ([IO.Path]::GetRandomFileName())
@@ -34,7 +34,7 @@ function Write-ProjectArchive {
     try{
         if ($review.Entries.Count -ne $Items.Length) {throw 'Invalid entry count.'}
         if ($Path -eq $portableZip){
-            $entry=$review.GetEntry('1.5.0/K-Optimize.exe')
+            $entry=$review.GetEntry('1.6.0/K-Optimize.exe')
             $stream=$entry.Open()
             try{if((Get-FileHash -InputStream $stream -Algorithm SHA256).Hash -ne $expected){throw 'Executable checksum mismatch.'}}
             finally{$stream.Dispose()}
