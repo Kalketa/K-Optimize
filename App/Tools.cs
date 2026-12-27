@@ -159,7 +159,8 @@ sealed class GamingModeManager
 }
 static class Planner
 {
-    public static Session Build(Options o,bool gaming,bool custom,List<Session> history,Action<string> note){
+    public static Session Build(Options o,bool gaming,bool custom,List<Session> history,Action<string> note,ManualPreset preset=ManualPreset.None){
+        Require(preset==ManualPreset.None||gaming&&!custom&&Enum.IsDefined(preset),"Manual presets require a gaming session.");
         o.Validate();o.Upgrade();
         List<Change> plan=[];
         var session=new Session(Guid.NewGuid(),gaming?(o.Streaming?"Gaming + Streaming":"Gaming Mode"):custom?"Custom":"Safe",gaming,plan);
@@ -172,6 +173,17 @@ static class Planner
                 a.ValidateSafety(c,false);
                 plan.Add(c);
             }catch(Exception e){note((t.Name==""?t.Kind.ToString():t.Name)+" • "+e.Message);}
+        }
+        if(preset!=ManualPreset.None){
+            if(preset is ManualPreset.Quiet or ManualPreset.Both){
+                Add(new(Kind.Sampling),"Paused","Stop live K-Optimize charts until restored.");
+                if(OperatingSystem.IsWindowsVersionAtLeast(10,0,22000))
+                    Add(UtilityEco.ThisLaunch,"Eco","Request efficient scheduling for K-Optimize only. Its UI may respond more slowly.");
+                else note("EcoQoS requires Windows 11. Dashboard pause remains available.");
+            }
+            if(preset is ManualPreset.Power or ManualPreset.Both)
+                Add(new(Kind.Power),PowerPlanManager.High,"Existing High performance scheme on AC. More heat and fan noise possible.");
+            return session with{Profile=preset switch{ManualPreset.Power=>"AC performance",ManualPreset.Quiet=>"Quiet utility",_=>"Quiet utility + AC"}};
         }
         if(gaming){
             if(o.SelectedGame.PerformancePlan)Add(new(Kind.Power),PowerPlanManager.High,"Existing High performance plan • more heat and power possible");

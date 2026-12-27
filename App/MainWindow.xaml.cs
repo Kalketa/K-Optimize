@@ -25,6 +25,7 @@ internal static class Program
                         var page=shell.RenderForTest(i,hardware,current);
                         Require(page.ActualWidth>0&&page.ActualHeight>0,"Invalid page");
                     }
+                    for(int i=1;i<=3;i++)Require(shell.RenderControls(i).ActualWidth>0,"Invalid gaming controls");
                     shell.Close();
                     Environment.ExitCode=0;
                 }catch{Environment.ExitCode=1;}
@@ -282,7 +283,7 @@ public partial class MainWindow:Window
         SaveOptions();Go(page);
     }
     void OpenSetting(string uri){
-        if(!recommendations.Any(r=>r.Uri==uri)&&uri!="ms-settings:startupapps"&&uri!="ms-settings:storagesense")return;
+        if(!recommendations.Any(r=>r.Uri==uri)&&uri!="ms-settings:startupapps"&&uri!="ms-settings:storagesense"&&!GamingCatalog.IsSetting(uri))return;
         try{Process.Start(new ProcessStartInfo(uri){UseShellExecute=true})?.Dispose();}catch(Exception e){Alert(e.Message);}
     }
     async void Scan()=>await Work("Scan system",async(p,t)=>{
@@ -299,13 +300,14 @@ public partial class MainWindow:Window
         _=ApplyAsync(game,custom,false,false);
     }
     static string Describe(Change c)=>OptimizationEngine.Label(c)+"   •   "+(c.Target.Kind==Kind.Startup?"Registered → disabled":c.Before+" → "+c.After);
-    Task ApplyAsync(bool game,bool custom,bool preview,bool auto,Options? automaticProfile=null)=>Work(preview?"Dry run":game?"Gaming session":"Optimize",async(p,t)=>{
+    Task ApplyAsync(bool game,bool custom,bool preview,bool auto,Options? automaticProfile=null,ManualPreset preset=ManualPreset.None)=>Work(preview?"Dry run":game?"Gaming session":"Optimize",async(p,t)=>{
+        Require(!auto||preset==ManualPreset.None,"This preset requires manual approval.");
         Require(preview||(!blocked&&!HasRecovery&&gaming==null),"Restore outstanding sessions or resolve backup errors first.");
         var notes=new List<string>();
         var selected=automaticProfile??options;
-        var s=await Task.Run(()=>Planner.Build(selected,game,custom,history,m=>{notes.Add(m);p.Note(m);}));
+        var s=await Task.Run(()=>Planner.Build(selected,game,custom,history,m=>{notes.Add(m);p.Note(m);},preset));
         if(s.Changes.Count==0){
-            summary="No eligible changes. "+(game?"Review temporary options in Gaming Mode.":"Approve optional startup items or choose Custom.");
+            summary="No eligible changes. "+(preset!=ManualPreset.None?"This action is unavailable or already active.":game?"Review temporary options in Gaming Mode.":"Approve optional startup items or choose Custom.");
             store.Log(summary);
             if(!auto){page=game?2:1;reviewTab=0;lastReview=report;Alert(summary+"\n"+string.Join("\n",notes));}
             return;
@@ -322,7 +324,7 @@ public partial class MainWindow:Window
             bool running=await Task.Run(()=>SystemScanner.Playing(options.Games,out _));
             watcher.ManualStart(running);
         }
-        if(!auto)s.Before=await Task.Run(()=>Measurement.Take(p,"Before",t));
+        if(!auto)s.Before=await Task.Run(()=>Measurement.Take(p,"Before",t,withGpu:game));
         t.ThrowIfCancellationRequested();
         history.Insert(0,s);
         try{
@@ -336,11 +338,13 @@ public partial class MainWindow:Window
                 }
                 engine.Execute(s,false,t);
                 if(!auto&&s.Pending&&!t.IsCancellationRequested){
-                    s.After=Measurement.Take(p,"After",t);store.Save(s);
+                    s.After=Measurement.Take(p,"After",t,withGpu:game);store.Save(s);
                 }
             });
         }finally{
             if(game&&s.Pending)gaming=s;
+            if(preset!=ManualPreset.None&&s.Before!=null&&s.Changes.Any(c=>c.Result=="Applied"))
+                gameTests[GamingCatalog.Presets.Single(g=>g.Preset==preset).Key]=new(s.Before,s.After);
             if(!game&&s.Changes.Any(c=>c.Target.Kind==Kind.Startup))report=null;
             await Task.Run(()=>Refresh(p));
             summary=s.Profile+" • "+s.Changes.Count(c=>c.Result=="Applied")+" applied • "+s.Changes.Count(c=>c.Result!="Applied")+" other";
@@ -404,20 +408,23 @@ public partial class MainWindow:Window
             store.Log(summary);Alert(summary);
         });
     }
-    async void BenchmarkPair(){
+    async void BenchmarkPair(GameOption? option=null){
         var pick=new OpenFileDialog{Filter="PresentMon captures|*.csv",Title="Before capture"};
         if(pick.ShowDialog(this)!=true)return;
         string first=pick.FileName;pick.FileName="";pick.Title="After capture";
         if(pick.ShowDialog(this)!=true||Same(pick.FileName,first))return;
         string second=pick.FileName;
-        if(!Confirm("Confirm the same game build, scene, resolution, settings, hardware and capture method for both runs."))return;
+        if(!Confirm("Confirm the same game build, scene, resolution, frame cap, hardware and capture method. Change only the selected test variable between runs."))return;
         await Work("Compare captures",async(p,t)=>{
-            comparison="";p.Phase("PresentMon",2);p.Current("Before");
+            p.Phase("PresentMon",2);p.Current("Before");
             var a=await Task.Run(()=>Benchmark.Read(first,t));p.End();p.Current("After");
             var b=await Task.Run(()=>Benchmark.Read(second,t));p.End();
             Require(a.Matches(b),"Use matching applications, timing fields and durations within 5%.");
-            comparison=$"{a.Application} • {a.Field} • before → after\nAverage FPS   {a.Fps:F1} → {b.Fps:F1}     1% low   {a.Low:F1} → {b.Low:F1}\nFrame time SD   {a.Deviation:F2} → {b.Deviation:F2} ms\nSpikes >50 ms/min   {a.Spikes:F1} → {b.Spikes:F1}";
-            Alert(comparison);
+            t.ThrowIfCancellationRequested();
+            var pair=new FramePair(a,b);
+            if(option is GameOption key)gameFrames[key]=pair;
+            else comparison=pair.Summary;
+            Alert(pair.Summary+"\n\nObserved difference for these captures. Repeat to check variation.");
         });
     }
 }

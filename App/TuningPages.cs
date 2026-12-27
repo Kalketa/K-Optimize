@@ -133,6 +133,7 @@ public partial class MainWindow
     });
 
     void GamingPage(){
+        if(GamingNavigation())return;
         var running=gaming;
         var prefs=options.SelectedGame;
         bool edit=running==null;
@@ -155,7 +156,7 @@ public partial class MainWindow
             Note("While open, K-Optimize applies the first running game’s profile in list order without another prompt. Default follows the profile above. The session stays fixed until all detected games exit, then restores.",Dim,2),
             Choice("Show gaming notifications",options.Notify,x=>options.Notify=x,edit),
             Divider(),PathList(true,edit))));
-        Section("Frame timing",Act("Compare CSVs",BenchmarkPair,"\uE9D2"));
+        Section("Frame timing",Act("Compare CSVs",()=>BenchmarkPair(),"\uE9D2"));
         Put(Card(Stack(Txt("PresentMon captures",13,Bright,true),Note("Choose two single-process, single-swap-chain runs of the same game and scene. Match resolution, graphics, duration and frame cap."),
             Note(string.IsNullOrWhiteSpace(comparison)?"At least 300 frames and 10 seconds per run. No game injection.":comparison,Aqua))));
     }

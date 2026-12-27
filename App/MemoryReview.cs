@@ -134,10 +134,11 @@ public partial class MainWindow
         Surface.Measure(new Size(794,568));Surface.Arrange(new Rect(0,0,794,568));Surface.UpdateLayout();
         return Surface;
     }
-    internal bool HasReports=>report!=null||lastReview!=null||cleanup!=null||memoryBaseline!=null||measurements.A!=null||comparison.Length>0;
+    internal bool HasReports=>report!=null||lastReview!=null||cleanup!=null||memoryBaseline!=null||measurements.A!=null||comparison.Length>0||gameFrames.Count>0||gameTests.Count>0||reviewed.Count>0;
     internal void DiscardReports(){
         report=lastReview=null;cleanup=null;memoryBaseline=memoryFollowup=null;
         measurements.Clear();comparison=retained=startupFilter="";eligibleOnly=false;
+        gameTests.Clear();gameFrames.Clear();reviewed.Clear();
         reviewTab=0;
     }
     void ClearReports(){

@@ -1,16 +1,17 @@
-# Validation report · K-Optimize 1.4.0
+# Validation report · K-Optimize 1.5.0
 
 ## Result
 
-**118 passed, 0 failed.** The Release build produced 0 compiler warnings and 0 errors. The self-contained executable also completed a separate `--verify` startup check with exit code 0.
+**130 passed, 0 failed.** The Release build produced 0 compiler warnings and 0 errors. The self-contained executable also completed a separate `--verify` startup check with exit code 0.
 
 The build ran on x64 Windows 11 with Microsoft .NET SDK 10.0.405 and 10.0.16 runtime packs. No Windows optimization, startup write, power-plan change, cleanup deletion, restore point or application termination was performed during development.
 
 ## Test method
 
-- The test runner contains 100 isolated checks and 18 additional Windows read-only checks. Run `.\Build.ps1 -ReadOnlyChecks` on a normal Windows user profile.
+- The test runner contains 108 isolated checks and 22 additional Windows read-only checks. Run `.\Build.ps1 -ReadOnlyChecks` on a normal Windows user profile.
 - Tests use deterministic in-memory setting adapters for mutation and recovery, a scratch directory inside the workspace for real DPAPI and file interoperability checks, generated timing fixtures for CSV analysis and actual Windows providers for inspection. The tests never call Windows setting setters, a real System Restore request or the cleanup deletion path.
-- Published binary size was 140,076,050 bytes. SHA-256 was `DA584FFF476DB4C3F13ADC8317E327F693F1009777A45E05AC80BBF5D198909E`. Rebuilding with other tooling or runtime packs can change the checksum.
+- Published binary size was 140,112,914 bytes. SHA-256 was `44703654EFCDBDCBE48A02BEC720077D48D70A2E584C470C8597F49964FDAB7E`. Rebuilding with other tooling or runtime packs can change the checksum.
+- Version 1.5.0 covers catalog uniqueness, fixed Settings links, matching publisher and path, process policy validation and simulated rollback, stale launch recovery, frame deltas, native client identity, manual preset dry runs, GPU measurements and offscreen layout for all 18 items. Direct changes to process power settings and real game captures were not tested. Opening the Settings window for desktop inspection yielded no accessible target. Vendor interfaces and actual Settings navigation require interactive validation.
 - Version 1.4.0 adds two live ten-second RAM checks including commit, page inputs, the low-memory signal and exact-path comparisons, offscreen RAM rendering and report discard. Isolated checks cover missing counters, commit arithmetic, polling schedules, startup command constraints, policy failures, encrypted preference storage and simulated browser rollback. The operating system cleanup tool was never launched. New browser rules require real-world validation on eligible PCs.
 - Version 1.3.1 adds processor identification fallback, multi-adapter selection, absent WMI and denied provider simulations, missing counter display, report privacy checks, a live display enumeration and WPF rendering with unavailable optional metrics. The three public images use real offscreen WPF views with generalized device and power labels. The dashboard graph contains 32 actual two-second samples. Only one physical PC was used.
 - Version 1.3 adds exact-path grouping, incomplete readings, startup search and protection, previous approval revocation, per-game profile selection and priority, encrypted profile persistence, invalid assignments, invalid intervals, reset I/O counters and offscreen rendering of grouped measurements.

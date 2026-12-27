@@ -4,11 +4,11 @@
 
 K-Optimize runs as the invoking user. It requests no elevation and never installs a service, task, startup monitor, hardware driver or security exception. Permissions, policies and platform support are honored. The process identity scanner opens limited query handles for metadata and resource counters. It does not read game memory or inject code. Games are identified by an exact path in the current Windows session.
 
-All processes, services, tasks, hardware and security components are outside the write surface. This protects Defender, Firewall, UAC, SmartScreen, update and recovery, RPC, WMI, the shell, search, store, licensing, authentication, networking, DNS, Bluetooth, audio, peripherals, chipset and GPU drivers, anti-cheat, VPNs, game launchers and streaming dependencies. The same applies to unrecognized components. No process priority, CPU tuning, service changes, forced memory clearing, cache purges, boot edits or executable changes are supported.
+Other processes, services, tasks, hardware and security components are outside the write surface. This protects Defender, Firewall, UAC, SmartScreen, update and recovery, RPC, WMI, the shell, search, store, licensing, authentication, networking, DNS, Bluetooth, audio, peripherals, chipset and GPU drivers, anti-cheat, VPNs, game launchers and streaming dependencies. The same applies to unrecognized components. No process priority, CPU tuning, service changes, forced memory clearing, cache purges, boot edits or executable changes are supported.
 
 The only application-controlled Windows writes are the listed current-user startup actions, documented desktop preferences and power scheme activation. File cleanup is explicit and separate. The program can request a System Restore point before an optimization. It never enables protection or changes restore-point policy. Microsoft documents that a successful [CreateRestorePoint request](https://learn.microsoft.com/en-us/windows/win32/sr/createrestorepoint-systemrestore) can skip creation under the Windows frequency limit. The result is recorded. Lack of permission or an unavailable provider leaves the app's own journal as the recovery method.
 
-Pausing the app's own dashboard sampler creates a local journal entry but does not touch Windows preferences. A Windows restore point is unnecessary when this is the only selected action. All other profiles request one before their first system change. The gaming and streaming checklists are separate. Earlier animation and power selections migrate to both lists on upgrade. Restore outstanding changes in the same or a newer release, since older releases cannot interpret new effect types.
+Pausing the dashboard sampler and opting K-Optimize into EcoQoS create local journal entries. A Windows restore point is unnecessary for sessions limited to these two application-only changes. All other profiles request one before their first system change. The gaming and streaming checklists are separate. Earlier animation and power selections migrate to both lists on upgrade. Restore outstanding changes in the same or a newer release, since older releases cannot interpret new effect types.
 
 ## Recovery protocol
 
@@ -21,6 +21,12 @@ Pausing the app's own dashboard sampler creates a local journal entry but does n
 If Restore reports a conflict, **Retry restore** rechecks the live value. **Keep current** requires confirmation and only closes that specific rollback when the value still differs from both recorded states. It writes the updated journal and leaves Windows untouched. The entry stays in history, but the retired rollback is no longer available.
 
 The journal covers individual settings. Windows does not provide an atomic transaction covering all these APIs. A setting changed to the identical proposed value by another program cannot be distinguished from an app-applied value. Concurrent changes made between the last check and a Windows API call are possible. Avoid other tuning tools and changing these preferences during a session.
+
+## Manual gaming tools
+
+Quick actions use the same validated journal as other sessions. The optional Windows 11 EcoQoS request applies only to the current K-Optimize process through its own handle. It can start only from a recognized system-managed policy. A per-launch identifier prevents a journal from applying power settings to a subsequent instance. After a crash, an earlier instance has already released its policy. Complete pending recovery from Restore.
+
+The All overlays checklist never edits vendor configuration, closes processes, simulates hotkeys, injects code or disables Windows components. Show app checks the selected client path and current session and requests an existing window. No third-party executable is launched by this control. Settings links are restricted to a fixed list. Windows or vendor changes made by the user must be reversed there. Clear app cache discards unsaved review marks and per-option comparisons.
 
 ## Automatic gaming
 

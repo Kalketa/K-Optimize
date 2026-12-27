@@ -44,7 +44,7 @@ class TestSuite
             public string GetCurrentState()=>m.Values[target];
             public void CreateBackup(IJournal j,Session s)=>j.Save(s);
             public void Apply(Change c){
-                Check(m.Intent&&m.Point);
+                Check(m.Intent&&(m.Point||target.Kind==Kind.Eco));
                 m.Values[target]=c.After;m.Writes++;
                 if(target==m.Fail)throw new IOException("injected partial write");
                 
@@ -413,6 +413,55 @@ class TestSuite
             Check(m.Writes==0);m.Engine.Execute(s,false,default);Check(m.Values[tg]==StartupManager.Missing);
             m.Restore(s);Check(!s.Pending&&m.Values[tg]==cmd);
         });
+        Test("Manual catalog has unique entries and fixed Windows pages",()=>{
+            var items=GamingCatalog.Overlays.Concat(GamingCatalog.Windows).Concat(GamingCatalog.Presets).ToList();
+            Check(items.Count==Enum.GetValues<GameOption>().Length&&items.Select(x=>x.Key).Distinct().Count()==items.Count);
+            Check(items.All(x=>x.Steps.Length>0&&x.Cost.Length>0&&x.Benefit.Length>0));
+            Check(!GamingCatalog.IsSetting("")&&!GamingCatalog.IsSetting("file:///C:/test.exe")&&!GamingCatalog.IsSetting("ms-settings:untrusted"));
+            Check(GamingCatalog.IsSetting("ms-settings:gaming-gamebar")&&GamingCatalog.IsSetting("ms-settings:gaming-gamedvr"));
+        });
+        Test("Manual catalog never applies overlay or Windows choices",()=>{
+            Check(GamingCatalog.Overlays.Concat(GamingCatalog.Windows).All(x=>x.Preset==ManualPreset.None));
+            Check(Planner.Build(new(),true,false,[],_=>{}).Changes.Count==0);
+            Throws(()=>Planner.Build(new(),false,false,[],_=>{},ManualPreset.Quiet));
+            Throws(()=>Planner.Build(new(),true,false,[],_=>{},(ManualPreset)99));
+        });
+        Test("Client evidence requires both publisher and path",()=>{
+            var steam=sampleRow with{Path=Path.Combine(Sandbox,"Steam","steam.exe"),Publisher="Valve Corp."};
+            Check(GamingCatalog.Identify(steam)=="Steam");
+            Check(GamingCatalog.Identify(steam with{Publisher="—"})==null);
+            Check(GamingCatalog.Identify(steam with{Path=Path.Combine(Sandbox,"other","steam.exe")})==null);
+            Check(GamingCatalog.Identify(steam with{Path=Path.Combine(Sandbox,"nvcontainer.exe"),Publisher="NVIDIA Corporation"})==null);
+        });
+        Test("EcoQoS preserves unrelated policies",()=>{
+            Check(UtilityEco.Decode(1,0,0)=="System"&&UtilityEco.Decode(1,1,1)=="Eco");
+            Throws(()=>UtilityEco.Decode(1,1,0));Throws(()=>UtilityEco.Decode(1,5,5));Throws(()=>UtilityEco.Decode(2,0,0));
+        });
+        Test("EcoQoS only accepts a typed gaming change for one launch",()=>{
+            var c=new Change(Guid.NewGuid(),UtilityEco.ThisLaunch,"System","Eco","test");
+            Check(SafetyValidator.Shape(c,true)&&!SafetyValidator.Shape(c,false));
+            Check(!SafetyValidator.Shape(c with{Target=new(Kind.Eco,"123")},true)&&!SafetyValidator.Shape(c with{After="High"},true));
+        });
+        Test("Stale utility policy recovery cannot modify this process",()=>{
+            var old=new Target(Kind.Eco,Guid.NewGuid().ToString("N"));
+            var c=new Change(Guid.NewGuid(),old,"System","Eco","old"){Result="Applied"};
+            var s=new Session(Guid.NewGuid(),"Quiet utility",true,[c]);
+            var a=new WindowsOptimization(old,new(),true);
+            Throws(()=>a.ValidateSafety(c,true));
+            new OptimizationEngine(new Model(),_=>a,()=>throw new Exception(),new(_=>{},_=>{})).Restore([(s,c)],default);
+            Check(!s.Pending&&c.Result=="Restored"&&c.Verification=="Original already present");
+        });
+        Test("Quiet session rollback and no system restore request via fake adapter",()=>{
+            var c=new Change(Guid.NewGuid(),UtilityEco.ThisLaunch,"System","Eco","test");
+            var s=new Session(Guid.NewGuid(),"Quiet utility",true,[c]);
+            Model model=new();model.Values[c.Target]="System";
+            model.Engine.Execute(s,false,default);Check(s.Pending&&model.Values[c.Target]=="Eco"&&!model.Point);
+            model.Restore(s);Check(!s.Pending&&model.Values[c.Target]=="System");
+        });
+        Test("Frame deltas include losses and reject invalid baselines",()=>{
+            Check(FramePair.Percent(0,20)=="—"&&FramePair.Percent(double.NaN,10)=="—");
+            Check(FramePair.Percent(50,60).StartsWith("+20")&&FramePair.Percent(100,96).StartsWith("-4"));
+        });
         if(args.Contains("--read-only"))ReadOnly(args.Contains("--screenshots"));
         Console.WriteLine($"{passed} passed, {failed} failed");return failed>0?1:0;
     }
@@ -435,6 +484,23 @@ class TestSuite
         Test("Native counters",()=>{using var monitor=new PerformanceMonitor();Thread.Sleep(1200);snapshot=monitor.Read();Console.WriteLine($"CPU {snapshot.Cpu.HasValue} GPU {snapshot.Gpu.HasValue} disk {snapshot.Disk.HasValue} standby {snapshot.Standby.HasValue}");Check(snapshot.Total>0&&snapshot.Cpu!=null);});
         Test("Read existing schemes",()=>Check(PowerPlanManager.Plans().ContainsKey(PowerPlanManager.Current())));
         Test("Current process path detection",()=>Check(SystemScanner.Playing([Environment.ProcessPath!],out _)));
+        Test("Client identity uses a limited query and rejects a different path",()=>{
+            Check(SystemScanner.MatchesPath(Environment.ProcessId,Environment.ProcessPath!)&&!SystemScanner.MatchesPath(Environment.ProcessId,Path.Combine(Sandbox,"other.exe")));
+        });
+        Test("Read-only manual session target isolation",()=>{
+            var o=new Options{Startup=["Spotify"],Play=new(){PerformancePlan=true,Effects=[Kind.Menu]}};
+            List<string> notes=[];
+            foreach(var preset in new[]{ManualPreset.Quiet,ManualPreset.Power,ManualPreset.Both}){
+                var s=Planner.Build(o,true,false,[],notes.Add,preset);
+                Check(s.Changes.All(c=>SafetyValidator.Shape(c,true)&&c.Target.Kind is Kind.Eco or Kind.Sampling or Kind.Power));
+                if(preset==ManualPreset.Quiet)Check(s.Changes.Any(c=>c.Target.Kind==Kind.Sampling)&&s.Changes.All(c=>c.Target.Kind!=Kind.Power));
+                if(preset==ManualPreset.Power)Check(s.Changes.All(c=>c.Target.Kind==Kind.Power));
+                var e=new OptimizationEngine(new Model(),t=>new WindowsOptimization(t,o,true),()=>throw new Exception(),progress);
+                e.Execute(s,true,default);Check(!s.Pending);
+            }
+            Console.WriteLine("Utility policy read: "+TryRead(()=>UtilityEco.Read(UtilityEco.ThisLaunch),"Unsupported or custom"));
+            Check(o.Play.PerformancePlan&&o.Play.Effects.Count==1&&!o.Play.PauseCharts);
+        });
         Test("Native animation read",()=>Check(new WindowsOptimization(Animation,new(),false).GetCurrentState() is "On" or "Off"));
         Test("Native reads for every desktop effect",()=>{
             foreach(var effect in Effect.All){string value=effect.Read();Console.WriteLine(effect.Label+" = "+value);Check(value is "On" or "Off");}
@@ -457,7 +523,8 @@ class TestSuite
         });
         Reading ReadSample(){
             var bg=new BackgroundSamples();
-            var m=Measurement.Take(progress,"Sample",default,bg);Check(m.Cpu!=null&&m.Available>0&&m.Processes>0);
+            var m=Measurement.Take(progress,"Sample",default,bg,true);Check(m.Cpu!=null&&m.Available>0&&m.Processes>0);
+            Check(m.Gpu==null||m.Gpu is >=0 and <=100);
             return new(DateTimeOffset.Now,m,bg.Top(),bg.Intervals);
         }
         Reading? first=null,second=null;
@@ -520,6 +587,22 @@ class TestSuite
                     var surface=view.RenderForTest(i,minimal,reduced);
                     Check(surface.ActualWidth>0&&surface.ActualHeight>0);
                 }
+            });
+            Test("All gaming guides and quick actions render without applying",()=>{
+                foreach(var (tab,length) in new[]{(1,GamingCatalog.Overlays.Length),(2,GamingCatalog.Windows.Length),(3,GamingCatalog.Presets.Length)}){
+                    for(int i=length-1;i>=0;i--){
+                        var surface=view.RenderControls(tab,i);Check(surface.ActualWidth>0);
+                        if(i!=0)continue;
+                        var bitmap=new RenderTargetBitmap(794,568,96,96,PixelFormats.Pbgra32);
+                        bitmap.Render(surface);PngBitmapEncoder encoder=new();encoder.Frames.Add(BitmapFrame.Create(bitmap));
+                        using var output=File.Create(Path.Combine(dir,$"gaming{tab}.png"));encoder.Save(output);
+                    }
+                }
+            });
+            Test("Per-option before and after render with GPU data or gaps",()=>{
+                var test=new GameTest(first!.Metrics,second!.Metrics with{Gpu=null});
+                Check(view.RenderControls(1,0,test).ActualHeight>0&&view.HasReports);
+                view.DiscardReports();Check(!view.HasReports);
             });
             view.Close();
             if(screenshots)Capture(dir,report!,snapshot!);

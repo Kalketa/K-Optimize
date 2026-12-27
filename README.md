@@ -1,20 +1,22 @@
 ![K-Optimize for Windows x64, open test build](docs/banner.svg)
 
 <p align="center">
-  <strong><a href="https://github.com/jradaic-commits/K-Optimize/releases/download/v1.4.0/K-Optimize-1.4.0-win-x64.zip">Download 1.4.0 for Windows x64</a></strong>
-  &nbsp; · &nbsp; <a href="https://github.com/jradaic-commits/K-Optimize/releases/tag/v1.4.0">Checksums &amp; release notes</a>
+  <strong><a href="https://github.com/jradaic-commits/K-Optimize/releases/download/v1.5.0/K-Optimize-1.5.0-win-x64.zip">Download 1.5.0 for Windows x64</a></strong>
+  &nbsp; · &nbsp; <a href="https://github.com/jradaic-commits/K-Optimize/releases/tag/v1.5.0">Checksums &amp; release notes</a>
   &nbsp; · &nbsp; <strong><a href="https://github.com/jradaic-commits/K-Optimize/issues/new?template=test-report.yml">Send test feedback</a></strong>
 </p>
 
-**Which apps are using your CPU while you play?** K-Optimize groups processes by executable, tracks resource use and lets you preview reversible changes. Try a temporary gaming profile or run two measurements under the same workload.
+**A free, open-source optimizer for your Windows PC.** Find what slows down everyday work, sign-in, gaming or streaming. See what each change affects, compare real measurements and restore supported settings.
 
-Free under MIT · Portable · No separate runtime · No account, telemetry or background service
+Portable · MIT license · No paid features, ads, account, telemetry or background service
+
+[Project vision and roadmap](ROADMAP.md) · [Available optimizations](OPTIMIZATIONS.md) · [Safety and recovery](SAFETY.md)
 
 ## Testers wanted
 
 Can you spare a few minutes on a Windows 10 or 11 PC? We especially want reports from laptops, Intel and AMD systems, integrated graphics, multiple GPUs and high-DPI displays. **A successful scan is useful feedback too.** This is an unsigned test build. Keep your Windows protections enabled.
 
-1. Extract the [portable ZIP](https://github.com/jradaic-commits/K-Optimize/releases/download/v1.4.0/K-Optimize-1.4.0-win-x64.zip), verify its checksum and open **K-Optimize.exe**.
+1. Extract the [portable ZIP](https://github.com/jradaic-commits/K-Optimize/releases/download/v1.5.0/K-Optimize-1.5.0-win-x64.zip), verify its checksum and open **K-Optimize.exe**.
 2. On a fresh profile, try **Scan system → Optimize → Apps** and **Gaming Mode → Dry run**. You can finish the test without applying changes or deleting files.
 3. In **Settings**, review **Compatibility report**. Copy it if you want to share it, then [tell us what worked or broke](https://github.com/jradaic-commits/K-Optimize/issues/new?template=test-report.yml). Issues are public. Keep personal details, file paths, raw logs and process lists private.
 
@@ -27,6 +29,16 @@ Can you spare a few minutes on a Windows 10 or 11 PC? We especially want reports
 | [![Safe and Custom profile checklists](docs/profiles.png)](docs/profiles.png) | [![Gaming and streaming settings](docs/gaming.png)](docs/gaming.png) |
 
 *WPF views from 1.3.1. Graphs show 32 live samples from one test session. Hardware and power plan labels are generalized for privacy. These readings do not establish a performance gain.*
+
+## Gaming controls in 1.5
+
+**Gaming Mode → All overlays** puts ten checks in one place. Start with recording, replay buffers and filters you actually use. The checklist explains what each option does and which features you may lose. **Reviewed** tracks your progress only. A verified client process cannot prove an overlay is active. Windows and each vendor control their own switches.
+
+**Windows** opens relevant settings pages. **Quick actions** offers three temporary presets you can preview and start separately. These actions stay out of automatic profiles. Use **End and restore** or **Restore** to undo a session. External changes must be reversed in the original app.
+
+Each item has its own before and after results. Measure one change at a time, keeping workload and foreground application consistent. Use two comparable PresentMon CSVs for FPS, 1% lows, frame-time variation and spikes. The percentage is the observed difference between runs. Repeat to check ordinary variability. Scanning alone gives no FPS estimate.
+
+![Manual quick actions in K-Optimize 1.5.0](docs/quick-actions.png)
 
 ## Compatibility
 
@@ -42,10 +54,10 @@ K-Optimize never force-closes processes, adjusts game priorities, clears standby
 
 ## Start here
 
-The source archives require a build. In PowerShell, compare the result of `Get-FileHash .\K-Optimize-1.4.0-win-x64.zip -Algorithm SHA256` with the matching line in **SHA256SUMS.txt** on the release page. The ZIP also includes a separate hash for the EXE. A checksum checks the download against the published file. This release has no publisher signature.
+The source archives require a build. In PowerShell, compare the result of `Get-FileHash .\K-Optimize-1.5.0-win-x64.zip -Algorithm SHA256` with the matching line in **SHA256SUMS.txt** on the release page. The ZIP also includes a separate hash for the EXE. A checksum checks the download against the published file. This release has no publisher signature.
 
 
-1. On x64 Windows 10 build 19041 or newer or Windows 11, extract the portable ZIP and open **K-Optimize.exe**. If building from source, open **Release/K-Optimize/1.4.0/K-Optimize.exe**. Close other instances first. Releases share one user profile and backup folder. Restore active sessions before switching to an older release. Keep the executable on a trusted local disk. The executable is unsigned. Verify its SHA-256 against the release checksum and follow your Windows security policy. Do not disable security controls to run it.
+1. On x64 Windows 10 build 19041 or newer or Windows 11, extract the portable ZIP and open **K-Optimize.exe**. If building from source, open **Release/K-Optimize/1.5.0/K-Optimize.exe**. Close other instances first. Releases share one user profile and backup folder. Restore active sessions before switching to an older release. Keep the executable on a trusted local disk. The executable is unsigned. Verify its SHA-256 against the release checksum and follow your Windows security policy. Do not disable security controls to run it.
 2. Select **Scan system**. The first page of results lists processes by measured CPU. Choose a row to inspect the path and signature or protect it. The Device and Windows tabs show hardware, power and settings information.
 3. In **Startup Manager**, approve individual eligible rows. **Safe optimize** acts only on these approvals. A machine with no eligible entries has nothing to change under Safe.
 4. Choose **Optimize → Profiles → Custom** to select any of eight desktop effects and optionally include approved startup changes. Use **Dry run** to review eligibility. Check the confirmation before applying. Leave the workload stable while the before and after samples run.

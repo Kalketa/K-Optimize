@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.5.0
+
+- Published a [roadmap](ROADMAP.md) for a free, open-source PC optimizer across everyday work, gaming, streaming and development.
+- Added a guided review for ten overlay and capture features, five Windows settings and three opt-in temporary actions. No app or game is force-closed.
+- Added a Windows 11 EcoQoS request scoped to this instance of K-Optimize. It is never applied to a game, launcher or background app.
+- Compare resource readings by item. Import matched PresentMon captures to see observed FPS and 1% low differences, frame-time deviation and spikes.
+- Extended read-only Windows checks and recovery tests. Results from other PCs and disposable Windows environments are welcome.
+
 ## 1.4.0
 
 - Added ten-second RAM checks, before-and-after app memory totals, Windows low-memory signals, committed bytes and page inputs. Review startup entries directly from a selected memory result.

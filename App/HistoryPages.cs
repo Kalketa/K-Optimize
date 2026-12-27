@@ -149,6 +149,7 @@ public partial class MainWindow
         Row("Sample","Before","After",Aqua);
         Row("Mean CPU",F(a?.Cpu),F(b?.Cpu));
         Row("Background CPU",F(a?.Background),F(b?.Background));
+        if(a?.Gpu!=null||b?.Gpu!=null)Row("Busiest GPU engine",F(a?.Gpu),F(b?.Gpu));
         Row("Memory used",Size(a?.Used),Size(b?.Used));
         Row("Available memory",Size(a?.Available),Size(b?.Available));
         Row("Disk activity",F(a?.Disk),F(b?.Disk));

@@ -20,6 +20,45 @@ No Windows changes are selected on a fresh install. Review each proposed value b
 | Clear app cache | Discard current inventory, memory checks, benchmark comparison and cleanup candidate lists | Releases references to temporary K-Optimize data | Low. Previous temporary results are lost. No guarantee of immediate RAM recovery. | Rescan or repeat measurements. Saved preferences and journals are retained. |
 | Open Windows Disk Cleanup | Launch the system utility with no cleanup flags | Review additional Windows-managed temporary data | No deletion on launch. Confirming deletion in Windows can permanently discard data. | Cancel before deleting. External deletions have no K-Optimize rollback. |
 
+## Gaming Mode controls
+
+These controls are independent of saved profiles and automatic game detection. A system scan or a dry run never changes overlays. **Review all** starts a guided checklist and read-only inventory. **Reviewed** records a local checkmark and advances. **Show app** only attempts to bring an existing verified client window forward. A visible process cannot prove that its overlay is active. The CPU and private memory labels refer to matching processes at the last scan. They can include other work done by that client.
+
+| Manual quick action | What changes | Benefit and cost | Undo |
+|---|---|---|---|
+| Quiet utility | Pause K-Optimize charts and request EcoQoS for K-Optimize on an eligible Windows 11 installation | Low risk. May reduce monitoring and scheduling overhead. The utility may react more slowly. Hidden charts already stop polling. | End and restore, individual Restore, or process exit. |
+| AC performance | Select the existing High performance scheme on AC if eligible | Moderate risk. Compare responsiveness under load against higher power use, heat and noise. | Restore saved scheme. AC loss requests plan recovery. |
+| Quiet + AC | Combine the two actions, skipping unsupported settings | Moderate risk. Costs of both actions apply. Preview first. | Restore the session or individual settings. |
+
+These actions require confirmation and no restart. K-Optimize reads and verifies the supported [process power policy](https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-setprocessinformation) and skips unrecognized masks. An EcoQoS request can affect how Windows schedules the utility. No timer resolution, CPU affinity or priority class is set. The goal is to keep background work modest. The benefit can be negligible.
+
+### Guided checks
+
+Record each original setting. Change and restore it in its own application. External controls are outside the K-Optimize journal. Relaunch the game where required by the vendor. Never interrupt a recording to perform a test.
+
+| Check | When to test | What may be lost |
+|---|---|---|
+| Windows background clips | Check continuous recording first if you already record elsewhere. | Recent clips. |
+| Xbox Game Bar | Unpin unused widgets. The controller shortcut is a separate setting. | On-screen stats or chat. |
+| NVIDIA Instant Replay | Test a second recording buffer separately. Save clips first. | Unsaved replay history. |
+| NVIDIA filters | Compare active post-processing in a GPU-limited scene. | Color or HDR effects. |
+| NVIDIA overlay | Check HUD and monitoring after reviewing capture needs. | Overlay shortcuts and recording controls. |
+| Steam | Test per title. | Purchases, invites or other game-specific features. |
+| Discord | Try the game overlay switch while preserving voice. | On-screen chat and voice indicators. |
+| Ubisoft Connect | Keep enabled when multiplayer depends on it. | Social features and invites. |
+| AMD Radeon | Review metrics and replay separately. | Metrics or replay history. |
+| OBS capture | Test third-party overlay inclusion in the source preview off-air. | Viewers may see different elements. The source setting does not disable overlays globally. |
+
+The five Windows shortcuts address Game Mode, notification rules, per-game graphics, display refresh and background permissions. They open [documented Windows Settings pages](https://learn.microsoft.com/en-us/windows/apps/develop/launch/launch-settings). Effective options vary by build, device and policy. Registry hints marked with an asterisk are read-only and can disagree with the effective state. Avoid disabling a required capture, voice or sync feature.
+
+Vendor references include [Steam](https://help.steampowered.com/en/faqs/view/3978-072C-18DF-FBF9), [Discord](https://support.discord.com/hc/en-us/articles/217659737-Game-Overlay-101), [NVIDIA](https://www.nvidia.com/en-us/geforce/news/nvidia-app-download-and-features/), [Ubisoft](https://www.ubisoft.com/en-us/help/article/000103536), [AMD](https://www.amd.com/en/resources/support-articles/faqs/dh-026.html) and [OBS](https://obsproject.com/kb/game-capture-source). No vendor files or third-party registry scripts are installed.
+
+### Measuring a single change
+
+Use the same scene, game build, foreground window, cap, graphics settings, drivers, power source and stream load. Change only the selected variable. The two ten-second runs show system and estimated background CPU, mean busiest GPU engine, disk activity and available RAM. Usage differences are percentage points. Missing readings stay blank or dashed. These short desktop measurements do not measure frame rate. A temporary session can persist readings in its journal. Clearing item results removes only the in-memory comparison.
+
+Import two comparable [PresentMon](https://github.com/GameTechDev/PresentMon/blob/main/README-ConsoleApplication.md) CSVs for frame results. The difference is 100 × (after − before) / before. Negative values are possible. The app cannot verify which control changed or establish causality. Repeat several times and keep a change only if the result consistently exceeds natural run-to-run variation.
+
 ## Browser background startup
 
 Separate current-user rules recognize GoogleChromeAutoLaunch_, MicrosoftEdgeAutoLaunch_ or BraveBrowserAutoLaunch_ followed by exactly 32 hexadecimal characters. Only the exact quoted Program Files executable for Chrome or Brave or Program Files (x86) executable for Edge can match. The only approved arguments are --no-startup-window with or without /prefetch:5. A matching trusted publisher is required. The corresponding browser policy key in machine or user Software/Policies, or an error checking it, blocks the operation. Cloud policy cannot be fully detected. Leave managed devices unchanged.

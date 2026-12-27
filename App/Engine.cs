@@ -51,7 +51,7 @@ record Options
             Games.Distinct(StringComparer.OrdinalIgnoreCase).Count()==Games.Count,"Invalid game profile assignment.");
     }
 }
-enum Kind { Animation, Menu, Power, Startup, WindowMotion, SelectionFade, Combo, ListScroll, Tooltip, WindowDrag, Sampling }
+enum Kind { Animation, Menu, Power, Startup, WindowMotion, SelectionFade, Combo, ListScroll, Tooltip, WindowDrag, Sampling, Eco }
 record Target(Kind Kind,string Name="");
 record Change(Guid Id,Target Target,string Before,string After,string Reason)
 {
@@ -179,6 +179,7 @@ static class SafetyValidator
 {
     public static bool Supports(Version v)=>v.Major==10 && v.Build>=19041;
     public static bool Shape(Change c,bool game)=>c.Target.Kind switch {
+        Kind.Eco=>game&&Guid.TryParseExact(c.Target.Name,"N",out var launch)&&launch!=Guid.Empty&&c.Before=="System"&&c.After=="Eco",
         Kind.Sampling=>game&&c.Target.Name==""&&c.Before=="Running"&&c.After=="Paused",
         Kind.Power=>game&&c.Target.Name==""&&Guid.TryParseExact(c.Before,"D",out _)&&c.After==PowerPlanManager.High&&c.Before!=c.After,
         Kind.Startup=>!game&&StartupManager.AllowedName(c.Target.Name)&&StartupManager.Parse(c.Target.Name,c.Before)!=null&&c.After==StartupManager.Missing,
@@ -199,7 +200,7 @@ sealed class OptimizationEngine(IJournal journal, Func<Target,IOptimization> res
                 journal.Save(session);
                 token.ThrowIfCancellationRequested();
                 progress.Current("System Restore");
-                try{session.RestorePoint=plan.All(c=>c.Target.Kind==Kind.Sampling)?"App-only change • no Windows settings":point();}catch(Exception e){session.RestorePoint="Unavailable • "+e.Message;}
+                try{session.RestorePoint=plan.All(c=>c.Target.Kind is Kind.Sampling or Kind.Eco)?"App-only change • no Windows settings":point();}catch(Exception e){session.RestorePoint="Unavailable • "+e.Message;}
                 progress.Note(session.RestorePoint);
                 session.State="Applying";journal.Save(session);
             }
@@ -242,7 +243,7 @@ sealed class OptimizationEngine(IJournal journal, Func<Target,IOptimization> res
     }
     public static string Label(Change c)=>c.Target.Kind switch{
         Kind.Power=>"Active power plan",Kind.Startup=>"Startup • "+c.Target.Name,
-        Kind.Sampling=>"K-Optimize dashboard sampling",_=>Effect.Find(c.Target.Kind).Label};
+        Kind.Sampling=>"K-Optimize dashboard sampling",Kind.Eco=>"K-Optimize EcoQoS",_=>Effect.Find(c.Target.Kind).Label};
     public void KeepNewer(Session session,Change change){
         Require(Interlocked.CompareExchange(ref busy,1,0)==0,"Already busy");
         try{

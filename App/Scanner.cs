@@ -185,6 +185,13 @@ static class SystemScanner
         int length=1024;var b=new StringBuilder(length);
         return QueryFullProcessImageName(handle,0,b,ref length)?b.ToString():"";
     }
+    internal static bool MatchesPath(int pid,string expected){
+        if(!Executable(expected))return false;
+        var handle=OpenProcess(0x1000,false,pid);
+        if(handle==0)return false;
+        try{return Same(Image(handle),expected);}
+        finally{PerformanceMonitor.CloseHandle(handle);}
+    }
     public static bool Playing(List<string> paths,out bool uncertain)=>ActiveGames(paths,out uncertain).Count!=0;
     public static HashSet<string> ActiveGames(List<string> paths,out bool uncertain){
         HashSet<string> active=new(StringComparer.OrdinalIgnoreCase);
@@ -288,11 +295,12 @@ static class SystemScanner
 record ScanReport(Hardware Device,List<StartupItem> Startup,List<ProcessRow> Processes,List<string> Services,List<string> Warnings);
 record Measurement(double? Cpu,double? Background,double Used,double Available,int Processes,double? Disk,int? Startup)
 {
-    public static Measurement Take(ProgressReporter progress,string label,CancellationToken token,BackgroundSamples? contributors=null){
+    public double? Gpu {get;init;}
+    public static Measurement Take(ProgressReporter progress,string label,CancellationToken token,BackgroundSamples? contributors=null,bool withGpu=false){
         const int N=10;
         contributors??=new BackgroundSamples();
         progress.Phase(label,N);
-        using var monitor=new PerformanceMonitor(false);
+        using var monitor=new PerformanceMonitor(withGpu);
         var last=SystemScanner.Snapshot(false);
         int active=SystemScanner.Foreground();
         var sw=Stopwatch.StartNew();List<Live> live=[];List<double> bg=[];
@@ -313,6 +321,7 @@ record Measurement(double? Cpu,double? Background,double Used,double Available,i
             }
             progress.End();
         }
-        return new(live.Average(x=>x.Cpu),bg.Count>0?bg.Average():null,live.Average(x=>x.Used),live.Average(x=>(double)x.Available),live.Last().Count,live.Average(x=>x.Disk),count);
+        return new(live.Average(x=>x.Cpu),bg.Count>0?bg.Average():null,live.Average(x=>x.Used),live.Average(x=>(double)x.Available),live.Last().Count,live.Average(x=>x.Disk),count)
+            {Gpu=withGpu&&live.All(x=>x.Gpu.HasValue)?live.Average(x=>x.Gpu):null};
     }
 }

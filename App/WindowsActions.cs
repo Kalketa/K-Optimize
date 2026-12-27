@@ -43,6 +43,7 @@ sealed class WindowsOptimization(Target target,Options settings,bool temporary) 
     public bool CheckCompatibility()=>SafetyValidator.Supports(Environment.OSVersion.Version)&&Environment.Is64BitOperatingSystem;
     public void ValidateSafety(Change c,bool undo){
         Require(c.Target==target&&SafetyValidator.Shape(c,temporary),"Rejected target");
+        if(target.Kind==Kind.Eco)Require(target==UtilityEco.ThisLaunch,"EcoQoS belongs to a different launch.");
         if(target.Kind==Kind.Power){
             Require(undo||PowerPlanManager.Plugged,"Requires AC without battery saver");
             var plans=PowerPlanManager.Plans();
@@ -53,6 +54,7 @@ sealed class WindowsOptimization(Target target,Options settings,bool temporary) 
         }
     }
     public string GetCurrentState(){
+        if(target.Kind==Kind.Eco)return UtilityEco.Read(target);
         if(target.Kind==Kind.Power)return PowerPlanManager.Current();
         if(target.Kind==Kind.Startup)return StartupManager.Current(target.Name);
         if(target.Kind==Kind.Sampling)return DashboardSampling.Paused?"Paused":"Running";
@@ -67,6 +69,7 @@ sealed class WindowsOptimization(Target target,Options settings,bool temporary) 
         var value=undo?c.Before:c.After;
         Require(GetCurrentState()==(undo?c.After:c.Before),"Concurrent change detected");
         switch(target.Kind){
+            case Kind.Eco:UtilityEco.Set(target,!undo);break;
             case Kind.Power: PowerPlanManager.Set(value);break;
             case Kind.Startup:StartupManager.Set(target.Name,c.Before,undo);break;
             case Kind.Sampling:DashboardSampling.Paused=value=="Paused";break;
