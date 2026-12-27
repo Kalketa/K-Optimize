@@ -137,11 +137,14 @@ public partial class MainWindow:Window
         RenderPage(page);
         if(IsLoaded&&SystemParameters.ClientAreaAnimation)Body.BeginAnimation(OpacityProperty,new DoubleAnimation(.68,1,TimeSpan.FromMilliseconds(130)));
     }
-    internal FrameworkElement RenderForTest(int index,Hardware data,Live snapshot,ScanReport? scan=null,Session? session=null){
+    internal FrameworkElement RenderForTest(int index,Hardware data,Live snapshot,ScanReport? scan=null,Session? session=null,bool hidePlanName=false){
         device=data;report=scan;live=snapshot;startupCount=scan?.Startup.Count(x=>x.State is "Registered" or "Enabled*");
         if(session!=null)history=[session];
         recommendations=SettingsReview.Inspect(data);
         effectStates=ReadEffects();
+        plans=TryRead(PowerPlanManager.Plans,new Dictionary<string,string>());
+        planName=TryRead(()=>plans.GetValueOrDefault(PowerPlanManager.Current(),"Unavailable"),"Unavailable");
+        if(hidePlanName)planName="Current plan (name hidden)";
         Go(index);
         Surface.Measure(new Size(794,568));Surface.Arrange(new Rect(0,0,794,568));Surface.UpdateLayout();
         return Surface;

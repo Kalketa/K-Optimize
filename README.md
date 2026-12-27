@@ -1,16 +1,51 @@
-# K-Optimize 1.3.0
+![K-Optimize for Windows x64, open test build](docs/banner.svg)
 
-A free, open-source Windows x64 utility for measuring background resource use, reducing optional sign-in activity and trying reversible desktop and power settings. Built with C# and WPF. No installer, external runtime, service, account or permanent monitor is required.
+<p align="center">
+  <strong><a href="https://github.com/jradaic-commits/K-Optimize/releases/download/v1.3.1/K-Optimize-1.3.1-win-x64.zip">Download 1.3.1 for Windows x64</a></strong>
+  &nbsp; · &nbsp; <a href="https://github.com/jradaic-commits/K-Optimize/releases/tag/v1.3.1">Checksums &amp; release notes</a>
+  &nbsp; · &nbsp; <strong><a href="https://github.com/jradaic-commits/K-Optimize/issues/new?template=test-report.yml">Send test feedback</a></strong>
+</p>
 
-**Start with a scan and a dry run.** K-Optimize makes no FPS promises. It never force-closes processes, adjusts game priorities, clears standby memory, disables security tools or installs drivers.
+**Which apps are using your CPU while you play?** K-Optimize groups processes by executable, tracks resource use and lets you preview reversible changes. Try a temporary gaming profile or run two measurements under the same workload.
+
+Free under MIT · Portable · No separate runtime · No account, telemetry or background service
+
+## Testers wanted
+
+Can you spare a few minutes on a Windows 10 or 11 PC? We especially want reports from laptops, Intel and AMD systems, integrated graphics, multiple GPUs and high-DPI displays. **A successful scan is useful feedback too.** This is an unsigned test build. Keep your Windows protections enabled.
+
+1. Extract the [portable ZIP](https://github.com/jradaic-commits/K-Optimize/releases/download/v1.3.1/K-Optimize-1.3.1-win-x64.zip), verify its checksum and open **K-Optimize.exe**.
+2. On a fresh profile, try **Scan system → Optimize → Apps** and **Gaming Mode → Dry run**. You can finish the test without applying changes or deleting files.
+3. In **Settings**, review **Compatibility report**. Copy it if you want to share it, then [tell us what worked or broke](https://github.com/jradaic-commits/K-Optimize/issues/new?template=test-report.yml). Issues are public. Keep personal details, file paths, raw logs and process lists private.
+
+**Hrvatski** · Isprobaj skeniranje i pregled promjena kroz **Dry run**. [Javi kako je prošlo](https://github.com/jradaic-commits/K-Optimize/issues/new?template=test-report.yml) na hrvatskom ili engleskom. Ne moraš primijeniti nijednu promjenu.
+
+<p align="center"><img src="docs/dashboard.png" width="794" alt="K-Optimize dashboard with live CPU, RAM, GPU and disk graphs and shortcuts to scan, compare and restore"></p>
+
+| Preview changes before applying | Choose a profile for each game |
+|:---:|:---:|
+| [![Safe and Custom profile checklists](docs/profiles.png)](docs/profiles.png) | [![Gaming and streaming settings](docs/gaming.png)](docs/gaming.png) |
+
+*Actual WPF views. Graphs show 32 live samples from one test session. Hardware and power plan labels are generalized for privacy. These readings do not establish a performance gain.*
+
+## Compatibility
+
+| Environment | What to expect |
+|---|---|
+| Windows 11 x64 | Built and checked on one Windows 11 machine. [See the validation report](TEST_REPORT.md). |
+| Windows 10 x64, build 19041 or newer | Targeted. More physical test systems are needed. |
+| AMD, Intel, NVIDIA or multiple adapters | Detection uses Windows providers. The fallback queries active adapters through [EnumDisplayDevicesW](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-enumdisplaydevicesw). Missing readings show a dash. |
+| Battery power or missing High performance scheme | Unsupported power changes are skipped. The app never creates a plan. |
+| Windows on ARM, 32-bit Windows, macOS or Linux | No native build is provided. |
+
+K-Optimize never force-closes processes, adjusts game priorities, clears standby memory, disables security tools or installs drivers. No FPS improvement is promised. Review [Safety and recovery](SAFETY.md) before applying changes.
 
 ## Start here
 
-[**Download the Windows x64 portable ZIP**](https://github.com/jradaic-commits/K-Optimize/releases/download/v1.3.0/K-Optimize-1.3.0-win-x64.zip) · [Release notes and checksums](https://github.com/jradaic-commits/K-Optimize/releases/tag/v1.3.0)
+The source archives require a build. In PowerShell, compare the result of `Get-FileHash .\K-Optimize-1.3.1-win-x64.zip -Algorithm SHA256` with the matching line in **SHA256SUMS.txt** on the release page. The ZIP also includes a separate hash for the EXE. A checksum checks the download against the published file. This release has no publisher signature.
 
-This is an unsigned build for testing. The source archives require a build. In PowerShell, compare the result of `Get-FileHash .\K-Optimize-1.3.0-win-x64.zip -Algorithm SHA256` with the matching line in **SHA256SUMS.txt**. The ZIP also includes a separate hash for the EXE. A checksum checks the download against the published file. This release has no publisher signature.
 
-1. On x64 Windows 10 build 19041 or newer or Windows 11, extract the portable ZIP and open **K-Optimize.exe**. If building from source, open **Release/K-Optimize/1.3.0/K-Optimize.exe**. Close other instances first. Releases share one user profile and backup folder. Restore active sessions before switching to an older release. Keep the executable on a trusted local disk. The executable is unsigned. Verify its SHA-256 against the release checksum and follow your Windows security policy. Do not disable security controls to run it.
+1. On x64 Windows 10 build 19041 or newer or Windows 11, extract the portable ZIP and open **K-Optimize.exe**. If building from source, open **Release/K-Optimize/1.3.1/K-Optimize.exe**. Close other instances first. Releases share one user profile and backup folder. Restore active sessions before switching to an older release. Keep the executable on a trusted local disk. The executable is unsigned. Verify its SHA-256 against the release checksum and follow your Windows security policy. Do not disable security controls to run it.
 2. Select **Scan system**. The first page of results lists processes by measured CPU. Choose a row to inspect the path and signature or protect it. The Device and Windows tabs show hardware, power and settings information.
 3. In **Startup Manager**, approve individual eligible rows. **Safe optimize** acts only on these approvals. A machine with no eligible entries has nothing to change under Safe.
 4. Choose **Optimize → Profiles → Custom** to select any of eight desktop effects and optionally include approved startup changes. Use **Dry run** to review eligibility. Check the confirmation before applying. Leave the workload stable while the before and after samples run.
@@ -47,7 +82,7 @@ Changes use unrounded readings before formatting, so a displayed difference can 
 
 ## Build and test
 
-Use the .NET 10 SDK for Windows x64. From the source root in PowerShell, run `.\Build.ps1`. The script builds and executes the isolated test runner and publishes a self-contained win-x64 executable. Add `-ReadOnlyChecks` to include native inventory, counters, ten-second sampling and offscreen WPF checks. These require a normal Windows user profile. The script supports `-Sdk <path-to-dotnet.exe>` and `-OfflineFeed <NuGet-directory>`.
+Use the .NET 10 SDK for Windows x64. From the source root in PowerShell, run `.\Build.ps1`. The script builds and executes the isolated test runner and publishes a self-contained win-x64 executable. Add `-ReadOnlyChecks` to include native inventory, counters, ten-second sampling and offscreen WPF checks. These require a normal Windows user profile. The optional -Screenshots switch also captures three WPF views with generalized labels and adds about 64 seconds of live measurement. Review all captures before sharing. Other test images can contain private information. The script supports `-Sdk <path-to-dotnet.exe>` and `-OfflineFeed <NuGet-directory>`.
 
 Source is in **App** and **Tests**. Run `.\Package.ps1` after a successful build to generate the source and portable ZIP files and verify the archived executable against its SHA-256 checksum. See [SAFETY.md](SAFETY.md), [OPTIMIZATIONS.md](OPTIMIZATIONS.md), [TEST_REPORT.md](TEST_REPORT.md) and [CHANGELOG.md](CHANGELOG.md).
 

@@ -1,0 +1,37 @@
+name: Windows test report
+description: Tell us what worked or where you hit a problem. English or Croatian welcome.
+title: "[Test] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for trying K-Optimize. A successful scan is useful feedback too.
+        This issue is public. Omit personal details, file paths, screenshots of processes, raw logs, backups and private configuration. For security concerns, follow SECURITY.md.
+  - type: dropdown
+    id: result
+    attributes:
+      label: What happened?
+      options:
+        - Everything I tried worked
+        - A reading was missing or looked wrong
+        - The app did not launch
+        - A control was hard to use
+        - An operation failed or recovery needs attention
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Test environment
+      description: Paste Settings → Compatibility report after reviewing it, or type the K-Optimize version and Windows version. Laptop or desktop and graphics vendor are optional.
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: What did you try and what did you see?
+      description: Include the page, steps, expected result and actual result. Remove identifying information from any error message.
+      placeholder: I ran Scan system, opened Optimize → Apps and previewed Gaming Mode. All three views loaded.
+    validations:
+      required: true

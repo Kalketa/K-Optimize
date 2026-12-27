@@ -6,19 +6,33 @@ record Hardware(string CPU,string GPU,string OS,string Refresh,string Chipset,st
 static class HardwareDetector
 {
     public static Hardware Read(Action<string> warn,bool detailed=true){
-        var cpu=Reg(Registry.LocalMachine,@"HARDWARE\DESCRIPTION\System\CentralProcessor\0","ProcessorNameString")?.Trim()??"—";
-        var vendor=Reg(Registry.LocalMachine,@"HARDWARE\DESCRIPTION\System\CentralProcessor\0","VendorIdentifier");
+        string? ReadRegistry(string key,string name){
+            try{return Reg(Registry.LocalMachine,key,name);}
+            catch(Exception e){warn(name+" • "+e.Message);return null;}
+        }
+        var cpu=ReadRegistry(@"HARDWARE\DESCRIPTION\System\CentralProcessor\0","ProcessorNameString");
+        var vendor=ReadRegistry(@"HARDWARE\DESCRIPTION\System\CentralProcessor\0","VendorIdentifier");
         List<string> gpu=[],refresh=[],drivers=[];
         string form="Chassis unknown";
         void Query(string q,Action<dynamic> action){try{Wmi.Query(q,action);}catch(Exception e){warn(q.Split(" FROM ").Last().Split(' ')[0]+" • "+e.Message);}}
         Query("SELECT Name,CurrentRefreshRate FROM Win32_VideoController",r=>{
-            gpu.Add((string)r.Name);if(r.CurrentRefreshRate!=null&&(uint)r.CurrentRefreshRate>1)refresh.Add(r.CurrentRefreshRate+" Hz");
+            string? adapter=Convert.ToString(r.Name);
+            if(!string.IsNullOrWhiteSpace(adapter))gpu.Add(adapter);
+            if(r.CurrentRefreshRate!=null&&Convert.ToUInt32(r.CurrentRefreshRate) is >1 and <10000)refresh.Add(r.CurrentRefreshRate+" Hz");
         });
         Query("SELECT PCSystemType FROM Win32_ComputerSystem",r=>form=Convert.ToInt32(r.PCSystemType) switch{1=>"Desktop",2=>"Mobile",3=>"Workstation",_=>"Other chassis"});
         if(detailed)Query("SELECT DeviceName,DriverVersion FROM Win32_PnPSignedDriver WHERE DeviceClass='SYSTEM' AND (DeviceName LIKE '%SMBus%' OR DeviceName LIKE '%Chipset%')",r=>drivers.Add($"{r.DeviceName} {r.DriverVersion}"));
-        string storage=string.Join("    ",DriveInfo.GetDrives().Where(d=>d.DriveType==DriveType.Fixed).Select(d=>TryRead(()=>d.Name[..2]+" "+Size(d.AvailableFreeSpace)+" free","")));
+        List<string> volumes=[];
+        try{
+            foreach(var drive in DriveInfo.GetDrives()){
+                try{if(drive.DriveType==DriveType.Fixed&&drive.IsReady)volumes.Add(drive.Name[..2]+" "+Size(drive.AvailableFreeSpace)+" free");}
+                catch(Exception e){warn("Drive • "+e.Message);}
+            }
+        }catch(Exception e){warn("Storage • "+e.Message);}
+        string storage=string.Join("    ",volumes.DefaultIfEmpty("Unavailable"));
         var ver=Environment.OSVersion.Version;
-        return new(cpu+" • "+vendor,string.Join(" / ",gpu.DefaultIfEmpty("Unavailable")),$"Windows {(ver.Build>=22000?11:10)} • {Reg(Registry.LocalMachine,@"SOFTWARE\Microsoft\Windows NT\CurrentVersion","DisplayVersion")} • {ver.Build}",
+        string release=ReadRegistry(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion","DisplayVersion")??"";
+        return new(Compatibility.Processor(cpu,vendor,Environment.ProcessorCount),Compatibility.Graphics(gpu,Compatibility.Displays),$"Windows {(ver.Build>=22000?11:10)} {release} • {ver.Build}",
             string.Join(", ",refresh.DefaultIfEmpty("Unavailable")),string.Join(", ",drivers.Distinct().DefaultIfEmpty("Not identified")),form,storage);
     }
 }
@@ -92,7 +106,7 @@ sealed partial class PerformanceMonitor:IDisposable
         }finally{Marshal.FreeHGlobal(ptr);}
     }
     public Live Read(int? count=null){
-        if(query!=0)PdhCollectQueryData(query);
+        bool collected=query!=0&&PdhCollectQueryData(query)==0;
         var m=new Memory{Length=(uint)Marshal.SizeOf<Memory>()};
         Require(GlobalMemoryStatusEx(ref m),"RAM counters unavailable");
         double? cpu=null;
@@ -102,8 +116,9 @@ sealed partial class PerformanceMonitor:IDisposable
             (idle,kernel,user)=(i,k,u);
         }
         count??=ProcessCount();
-        return new(cpu,m.Total,m.Available,ValueOf(disk) is double d?Math.Clamp(100-d,0,100):null,Gpu(),ValueOf(cache),
-            ValueOf(reserve)+ValueOf(normal)+ValueOf(core),count.Value,lowHandle!=0&&QueryMemoryResourceNotification(lowHandle,out var low)?low:null);
+        return new(cpu,m.Total,m.Available,collected&&ValueOf(disk) is double d?Math.Clamp(100-d,0,100):null,
+            collected?TryRead(Gpu,null):null,collected?ValueOf(cache):null,
+            collected?ValueOf(reserve)+ValueOf(normal)+ValueOf(core):null,count.Value,lowHandle!=0&&QueryMemoryResourceNotification(lowHandle,out var low)?low:null);
     }
     public void Dispose(){if(query!=0)PdhCloseQuery(query);if(lowHandle!=0)CloseHandle(lowHandle);query=lowHandle=0;}
 }

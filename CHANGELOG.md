@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.1
+
+- Fall back to active Windows display adapters when WMI provides no GPU names. Keep available hardware readings when a registry field or storage volume cannot be inspected.
+- Show missing measurements after a failed counter collection instead of reusing old numbers.
+- Added a local compatibility report in Settings. Copying is explicit and the app never submits it.
+- Added an optional screenshot capture for maintainers, a tester guide and a GitHub feedback form.
+
 ## 1.3.0
 
 - Grouped measured CPU, private working set and I/O by local executable path under Optimize → Apps. Missing readings stay unavailable.

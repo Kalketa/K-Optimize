@@ -168,7 +168,7 @@ public partial class MainWindow
         }
         var stats=Spread(6,StatCell("Available RAM",freeLabel),StatCell("Processes",processLabel),
             StatCell("Startup apps",Stat(startupCount?.ToString()??"—")));
-        var details=Act("Details",()=>SelectReview(1),"\uE8A5");
+        var details=Act("Details",()=>SelectReview(1),"\uE9D5");
         details.ToolTip="Review processes, memory and device information";
         var statRow=Card(Pair(stats,details),12);
         statRow.ToolTip="Startup count estimates enabled registrations. See Startup Manager for scope.";
@@ -186,7 +186,7 @@ public partial class MainWindow
         Put(Card(Stack(Pair(Txt("System overview",14,Bright,true),pressureLabel),Divider(),
             HardwareRow("Processor","\uE950",device?.CPU),
             HardwareRow("Graphics","\uE7F8",device?.GPU),
-            HardwareRow("Windows","\uE782",device?.OS)),13));
+            HardwareRow("Windows","\uE770",device?.OS)),13));
         if(live!=null&&!DashboardSampling.Paused)UpdateLive(live);
         if(DashboardSampling.Paused)pressureLabel.Text="Charts paused during play";
         var game=gaming;
@@ -202,7 +202,7 @@ public partial class MainWindow
         footer.Margin=new(1,13,1,0);Put(footer);
         if(!string.IsNullOrWhiteSpace(summary))Put(Note(summary,Aqua,10));
     }
-    void UpdateLive(Live value){
+    internal void UpdateLive(Live value){
         if(meters.Count!=4)return;
         if(liveState!.Text!="Live"){liveState.Text="Live";signal!.Fill=Paint(Aqua);}
         double?[] readings=[value.Cpu,value.Total>0?100*value.Used/value.Total:null,value.Gpu,value.Disk];

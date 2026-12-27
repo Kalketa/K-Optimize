@@ -38,6 +38,8 @@ No scanning of Downloads, Desktop, game saves, browser data, developer projects,
 
 ## Privacy and validation boundaries
 
+The optional **Settings → Copy report** button replaces the clipboard contents with the displayed summary. Windows clipboard history and sync preferences apply. It includes the application version, Windows build, architecture, scaling, availability of selected counters and the performance plan, and scan status. It omits process names, paths, detailed hardware names and log messages. Review it before sharing.
+
 The application has no analytics, update or network client. It uses local Windows providers and cache-only signature validation. Windows and drivers control their own behavior. Local paths may identify a user. Journals and preferences are protected for that account. The activity log is plain text with bounded rotation. Do not share logs or screenshots without reviewing them. Offline publisher checks can miss legitimate catalog-signed software. A missing publisher never authorizes a change.
 
 See [TEST_REPORT.md](TEST_REPORT.md) for what was exercised and what still requires an isolated Windows machine.

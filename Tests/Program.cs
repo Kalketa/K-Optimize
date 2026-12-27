@@ -321,10 +321,33 @@ class TestSuite
             Check(SystemScanner.IoRate(app,app with{Io=500},3)==null&&SystemScanner.IoRate(app,app with{Start=8},3)==null);
             Check(SystemScanner.IoRate(app with{Io=7},app,3)==2);
         });
-        if(args.Contains("--read-only"))ReadOnly();
+        Test("CPU identity fallback needs no vendor name",()=>{
+            Check(Compatibility.Processor(null,null,4)=="4 logical processors");
+            Check(Compatibility.Processor(" Intel CPU ","GenuineIntel",8)=="Intel CPU • GenuineIntel");
+            Check(Compatibility.Processor("Other CPU","",12)=="Other CPU");
+        });
+        Test("Multi-adapter primary data takes priority",()=>{
+            Check(Compatibility.Graphics(["Integrated","Discrete","discrete"],()=>["Other"])=="Integrated / Discrete");
+        });
+        Test("Missing WMI graphics uses active display fallback",()=>{
+            Check(Compatibility.Graphics([" "],()=>[" Display adapter ","DISPLAY ADAPTER"])=="Display adapter");
+            Check(Compatibility.Graphics([],()=>throw new UnauthorizedAccessException())=="Unavailable");
+        });
+        Test("Unmeasured compatibility data is distinct from missing counters",()=>{
+            Check(Compatibility.Report(null,null,false,150).Contains("GPU not sampled"));
+            var sample=new Live(3,100,80,null,null,null,null,14,null);
+            string summary=Compatibility.Report(sample,null,false,150);
+            Check(summary.Contains("GPU unavailable")&&summary.Contains("Disk unavailable")&&summary.Contains("150%"));
+        });
+        Test("Compatibility report excludes all inventory strings",()=>{
+            var inventory=new ScanReport(new("PRIVATE","PRIVATE","PRIVATE","PRIVATE","PRIVATE","PRIVATE","PRIVATE"),[entry],[sampleRow],["PRIVATE"],["PRIVATE"]);
+            var text=Compatibility.Report(null,inventory,true,100);
+            Check(!text.Contains("PRIVATE")&&!text.Contains(app.Path)&&!text.Contains(sampleRow.Publisher)&&text.Contains("partial"));
+        });
+        if(args.Contains("--read-only"))ReadOnly(args.Contains("--screenshots"));
         Console.WriteLine($"{passed} passed, {failed} failed");return failed>0?1:0;
     }
-    static void ReadOnly(){
+    static void ReadOnly(bool screenshots){
         var progress=new ProgressReporter(_=>{},_=>{});
         ScanReport? report=null;Live? snapshot=null;
         Test("Read-only scanner",()=>{
@@ -332,8 +355,13 @@ class TestSuite
             Console.WriteLine($"Processes {report.Processes.Count}, signed {report.Processes.Count(x=>x.Publisher!="—")}, private WS {report.Processes.Count(x=>x.Private!=null)}, startup {report.Startup.Count}, tasks {report.Startup.Count(x=>x.Source=="Boot / logon")}, services {report.Services.Count}, warnings {report.Warnings.Count}");
             foreach(var warning in report.Warnings.Distinct().Take(5))Console.WriteLine(warning);
             Check(report.Processes.Any(r=>r.PID==Environment.ProcessId));
-            Check(report.Processes.Any(r=>r.Private>0)&&report.Services.Count>0&&report.Device.GPU!="Unavailable");
+            Check(report.Processes.Any(r=>r.Private>0)&&report.Services.Count>0&&!string.IsNullOrWhiteSpace(report.Device.GPU));
             Check(report.Processes.All(r=>r.Private==null||r.Private<=r.Ram));
+        });
+        Test("Display adapter fallback can be queried",()=>{
+            var displays=Compatibility.Displays();
+            Console.WriteLine("Active display entries "+displays.Length);
+            Check(displays.Length<=64&&displays.All(x=>x!=null));
         });
         Test("Native counters",()=>{using var monitor=new PerformanceMonitor();Thread.Sleep(1200);snapshot=monitor.Read();Console.WriteLine($"CPU {snapshot.Cpu.HasValue} GPU {snapshot.Gpu.HasValue} disk {snapshot.Disk.HasValue} standby {snapshot.Standby.HasValue}");Check(snapshot.Total>0&&snapshot.Cpu!=null);});
         Test("Read existing schemes",()=>Check(PowerPlanManager.Plans().ContainsKey(PowerPlanManager.Current())));
@@ -390,7 +418,36 @@ class TestSuite
                 bitmap.Render(surface);PngBitmapEncoder encoder=new();encoder.Frames.Add(BitmapFrame.Create(bitmap));
                 using var output=File.Create(Path.Combine(dir,"page8.png"));encoder.Save(output);
             });
+            Test("Missing optional counters and adapters render offscreen",()=>{
+                var reduced=snapshot! with{Gpu=null,Disk=null,Low=null,Standby=null,Cached=null};
+                var minimal=report!.Device with{GPU="Unavailable",Chipset="Not identified",Storage="Unavailable",Refresh="Unavailable"};
+                foreach(int i in new[]{0,2,6}){
+                    var surface=view.RenderForTest(i,minimal,reduced);
+                    Check(surface.ActualWidth>0&&surface.ActualHeight>0);
+                }
+            });
             view.Close();
+            if(screenshots)Capture(dir,report!,snapshot!);
         });
+    }
+    // Re-render only the three non-identifying pages. Never publish the inventory views.
+    static void Capture(string dir,ScanReport scan,Live current){
+        var view=new MainWindow(Sandbox,false);
+        var hw=scan.Device with{CPU=Environment.ProcessorCount+" logical processors",
+            GPU=scan.Device.GPU=="Unavailable"?"Unavailable":"Adapter detected · model hidden",
+            OS=OperatingSystem.IsWindowsVersionAtLeast(10,0,22000)?"Windows 11":"Windows 10"};
+        void Write(FrameworkElement surface,string file){
+            surface.UpdateLayout();
+            var bitmap=new RenderTargetBitmap(1588,1136,192,192,PixelFormats.Pbgra32);
+            bitmap.Render(surface);PngBitmapEncoder encoder=new();encoder.Frames.Add(BitmapFrame.Create(bitmap));
+            using var output=File.Create(Path.Combine(dir,file+".png"));encoder.Save(output);
+        }
+        Write(view.RenderForTest(1,hw,current),"profiles");
+        Write(view.RenderForTest(2,hw,current,hidePlanName:true),"gaming");
+        var dashboard=view.RenderForTest(0,hw,current,scan);
+        using var monitor=new PerformanceMonitor();
+        for(int i=0;i<32;i++){Thread.Sleep(2000);view.UpdateLive(monitor.Read());}
+        Write(dashboard,"dashboard");
+        view.Close();
     }
 }

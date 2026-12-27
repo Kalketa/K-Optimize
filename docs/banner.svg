@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="216" viewBox="0 0 1120 216" role="img" aria-labelledby="title description">
+  <title id="title">K-Optimize</title>
+  <desc id="description">Portable Windows performance utility. Open test build for Windows x64.</desc>
+  <defs>
+    <linearGradient id="base" x2="1" y2=".35">
+      <stop stop-color="#11121b"/><stop offset="1" stop-color="#201e37"/>
+    </linearGradient>
+    <linearGradient id="ink" x1="0" x2="1" y1="1" y2="0">
+      <stop stop-color="#a989ff"/><stop offset="1" stop-color="#56e8ec"/>
+    </linearGradient>
+    <pattern id="dots" width="19" height="19" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.1" fill="#c6bcff" opacity=".18"/></pattern>
+    <clipPath id="frame"><rect width="1120" height="216" rx="22"/></clipPath>
+  </defs>
+  <g clip-path="url(#frame)">
+    <rect width="1120" height="216" fill="url(#base)"/>
+    <rect x="602" width="518" height="216" fill="url(#dots)"/>
+    <g fill="none" stroke="url(#ink)">
+      <path d="M629 231 L854 6 Q902 -42 950 6 L1180 236" opacity=".28" stroke-width="2"/>
+      <path d="M685 234 L868 51 Q902 17 936 51 L1120 235" opacity=".48" stroke-width="2"/>
+      <path d="M749 235 L880 104 Q902 82 924 104 L1055 235" opacity=".9" stroke-width="3"/>
+      <path d="M772 268 L890 150 Q902 138 914 150 L1032 268" opacity=".12" stroke-width="22"/>
+      <path d="M845 243 L902 186 L959 243" opacity=".7" stroke-width="2"/>
+    </g>
+    <path d="M0 0H6V11L17 0H25L13 12L25 25H17L6 14V25H0Z" fill="url(#ink)" transform="translate(52 62) scale(3.55)"/>
+    <g font-family="Segoe UI,Arial,sans-serif">
+      <text x="179" y="75" fill="#69e1e4" font-size="15" font-weight="700" letter-spacing="3">WINDOWS x64   /   OPEN TEST BUILD</text>
+      <text x="175" y="134" fill="#f3f2ff" font-size="59" font-weight="700" letter-spacing="-2">K-Optimize</text>
+      <text x="179" y="170" fill="#c3c4db" font-size="20">Measure background activity. Choose what changes.</text>
+    </g>
+  </g>
+</svg>

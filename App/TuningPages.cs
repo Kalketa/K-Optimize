@@ -188,6 +188,17 @@ public partial class MainWindow
         Header(Act("Protect app",()=>AddPath(false),"\uE710",Accent));
         Put(Card(Stack(Txt("Protected applications",15,Bright,true),
             Note("These executable paths are excluded from startup optimization. Windows, security, gaming and hardware dependencies stay protected even if this list is empty."),Divider(),PathList(false,true))));
+        Section("Compatibility report");
+        var dpi=(int)Math.Round(System.Windows.Media.VisualTreeHelper.GetDpi(this).DpiScaleX*100);
+        var info=Compatibility.Report(live,report,plans.ContainsKey(PowerPlanManager.High),dpi);
+        var output=new TextBox{IsReadOnly=true,Text=info,FontSize=12,TextWrapping=TextWrapping.Wrap,
+            Background=Paint(Tile),Foreground=Paint(Aqua),BorderThickness=new(0)};
+        System.Windows.Automation.AutomationProperties.SetName(output,"Local compatibility report");
+        Put(Card(Stack(output,Divider(),Pair(Txt("For test feedback. No logs, paths or names. Nothing is sent.",12,Dim),
+            Act("Copy report",()=>{
+                try{Clipboard.SetText(info);Alert("Report copied. Review before sharing.");}
+                catch(Exception e){Alert("Copy failed. Select the text manually. "+e.Message);}
+            },"\uE8C8")))));
         Section("Local storage");
         Put(Card(Stack(Txt("Backups, settings and activity logs",13,Bright,true),Note(store.Root,Aqua),
             Note("Keep this folder until every change is restored. Backups and preferences are protected for your Windows account. Logs may contain local paths."))));
