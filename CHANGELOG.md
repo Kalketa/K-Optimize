@@ -1,0 +1,27 @@
+# Changelog
+
+## 1.2.0
+
+- Expanded validated current-user startup support to nine registration patterns. Added observed CPU and private memory by exact executable path.
+- Added six desktop controls to the two existing effects. All eight support Custom preferences and session-only gaming use. Custom can omit approved startup items.
+- Added independent gaming and streaming selections and optional dashboard sampler suspension. Game and AC monitoring remain active.
+- Added Windows startup shortcuts and a settings refresh with observed differences. Expanded crash report recognition and tightened WER filename validation.
+- Prepared an MIT-licensed source distribution and included runtime notices.
+
+## 1.1.0
+
+- Added read-only comparisons of two ten-sample runs, signed differences and top measured background CPU contributors.
+- Added **Keep current** for confirmed recovery conflicts. It retires one pending rollback without changing Windows.
+- Recover the temporary power plan when AC is lost or battery saver starts, while retaining any other gaming options.
+- Limit unattended recovery to applied items in the active gaming session. Remove duplicate exit confirmation and guard against changes while a confirmation is open.
+- Use a reusable native process-ID buffer for dashboard counts, one process enumeration for multiple game names and one window enumeration per detailed snapshot.
+- Publish in a versioned folder to keep previous builds available.
+
+## 1.0.0
+
+- Initial native Windows x64 WPF release with eight pages and opt-in profiles.
+- Added read-only hardware, service, startup and process inventory, native performance counters, timing comparisons and PresentMon CSV import.
+- Added protected path and game selection, explicit startup approvals, desktop animation options and temporary power-plan selection.
+- Added per-user encrypted session records, dry runs, cancellation, conflict-aware recovery and isolated tests.
+- Added separately confirmed diagnostic file cleanup with handle and identity checks.
+- Excluded automatic process closure and unsupported hardware or registry tweaks.

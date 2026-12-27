@@ -1,0 +1,36 @@
+# Validation report · K-Optimize 1.2.0
+
+## Result
+
+**84 passed, 0 failed.** The Release build produced 0 compiler warnings and 0 errors. The self-contained executable also completed a separate `--verify` startup check with exit code 0.
+
+The build ran on x64 Windows 11 with Microsoft .NET SDK 10.0.405 and 10.0.16 runtime packs. No Windows optimization, startup write, power-plan change, cleanup deletion, restore point or application termination was performed during development.
+
+## Test method
+
+- The test runner contains 72 isolated checks and 12 additional Windows read-only checks. Run `.\Build.ps1 -ReadOnlyChecks` on a normal Windows user profile.
+- Tests use deterministic in-memory setting adapters for mutation and recovery, a scratch directory inside the workspace for real DPAPI and file interoperability checks, generated timing fixtures for CSV analysis and actual Windows providers for inspection. The tests never call Windows setting setters, a real System Restore request or the cleanup deletion path.
+- Published binary size was 140,030,994 bytes. SHA-256 was `B34DE0D04FCC98F58D7CFBDC4EC98959D432A8FEB55D90A9A23FB4120632715E`. Rebuilding with other tooling or runtime packs can change the checksum.
+- Added checks for all eight effect getters, simulated per-setting reversals, legacy preference migration, profile separation, in-process pause and resume, nine startup registration patterns, protected roles, startup activity aggregation, WER filenames and an actual eligible startup dry run.
+- The eight pages and Compare view rendered offscreen at 794 × 568 content pixels. Tests used live read-only scan results and two successive ten-sample measurements. They cover layout creation and bindings without driving real desktop buttons or approving changes.
+- Version 1.1 checks include conflict retirement, a failed journal save, restoration scope during exit, temporary plan recovery after simulated AC loss, multiple game paths, foreground changes, measured CPU contributions, missing values and replacing the baseline.
+
+## Coverage
+
+| Area | Evidence |
+|---|---|
+| Identity and protection | Unknown, filename-only, signed background, active-window, security, service, game, hardware and user-protected classifications. Rejected arbitrary arguments, unsupported registry names and unsafe paths. |
+| Restore safety | Original startup string preserved, absent value kept absent, power GUID round trip, encrypted journal integrity, invalid records, interrupted write and restore, permission failure and retry, partial failure, cancellation, nested operation, repeated run, idempotency, duplicate targets and user conflicts. |
+| Gaming | Disabled by default, activation edge, uncertain process identity, last exit, manual suppression, protected streaming action set and current-executable path detection. |
+| Cleanup and measurements | Locked scratch-file open rejected, nested and personal paths excluded, PID reuse rejected, matched timing arithmetic and mixed swap chain rejection, real step totals. |
+| Live Windows | Inventory, counters, available schemes, current process matching, animation state reads, dry-run planning, ten-second sampling and WPF rendering. |
+
+The read-only inventory returned process, service and scheduled startup data without reported warnings. CPU, GPU, physical disk and standby counters returned data. Measurements depend on hardware, permissions and workload. No FPS, responsiveness or memory improvement was established.
+
+## Findings addressed during validation
+
+The constrained sandbox lacked a usable DPAPI user profile. Real encryption and recovery were rerun under the normal user context and passed. WMI enumeration initially returned incomplete service and process memory lists. Service enumeration now uses the read-only Service Control Manager interface. Memory readings use per-process Windows counters with a performance-counter fallback and reject ambiguous or inconsistent results. Missing data remains unavailable. The final script also passed after correcting PowerShell argument quoting for MSBuild.
+
+## Remaining validation
+
+Before broad deployment, use disposable Windows 10 and Windows 11 installations for real startup disable/restore, System Restore provider behavior, animation preference propagation, power-plan switching, mid-write crashes, recovery across reboot, different permissions and deletion of seeded throwaway reports. Also check interactive navigation and assistive technologies, multiple monitors and high DPI, sign-in impact, long-running resource cost, battery transitions, Modern Standby, actual game/launcher exits, anti-cheat compatibility, OBS capture and real PresentMon exports. These tests were intentionally outside the read-only development run. No production certification, compatibility guarantee, malware scan or code-signing claim is made.

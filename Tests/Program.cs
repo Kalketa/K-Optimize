@@ -1,0 +1,334 @@
+using KOptimize;
+using System.IO;
+using System.Windows;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Diagnostics;
+using static KOptimize.Util;
+
+class TestSuite
+{
+    static int passed,failed;
+    static readonly Target Animation=new(Kind.Animation),Menu=new(Kind.Menu),Power=new(Kind.Power),Startup=new(Kind.Startup,"Spotify");
+    const string Balanced="381b4222-f694-41f0-9685-ff5bb260df2e";
+    static readonly string Original="\""+Path.Combine(Roaming,@"Spotify\Spotify.exe")+"\" --autostart";
+    static readonly string Sandbox=Path.Combine(Environment.CurrentDirectory,".build","tests",Guid.NewGuid().ToString("N"));
+    static Change New(Target t)=>new(Guid.NewGuid(),t,t.Kind switch{Kind.Power=>Balanced,Kind.Startup=>Original,_=>"On"},t.Kind switch{Kind.Power=>PowerPlanManager.High,Kind.Startup=>StartupManager.Missing,_=>"Off"},"test");
+    static Session Batch(params Target[] targets)=>new(Guid.NewGuid(),"Test",targets.Contains(Power),targets.Select(New).ToList());
+    static void Check(bool ok){if(!ok)throw new Exception("assertion failed");}
+    static void Throws(Action run){try{run();}catch{return;}throw new Exception("expected rejection");}
+    static void Test(string name,Action body){
+        try{body();Console.WriteLine("PASS  "+name);passed++;}
+        catch(Exception e){Console.WriteLine("FAIL  "+name+"\n"+e);failed++;}
+    }
+    class Model:IJournal
+    {
+        public Dictionary<Target,string> Values=new(){{Power,Balanced},{Animation,"On"},{Menu,"On"},{Startup,Original}};
+        public Target? Fail,Denied;
+        public bool BadBackup,Point,Intent;
+        public int Writes;
+        public List<Step> Steps=[];
+        public Action? OnSave;
+        public void Save(Session s){
+            if(BadBackup)throw new IOException();
+            if(s.Changes.Any(c=>c.Result=="Writing"))Intent=true;
+            OnSave?.Invoke();
+        }
+        public OptimizationEngine Engine=>new(this,t=>new ActionStub(t,this),()=>{Point=true;return "Mock restore point";},new(Steps.Add,_=>{}));
+        public void Restore(Session s)=>Engine.Restore(s.Changes.Select(c=>(s,c)),default);
+        class ActionStub(Target target,Model m):IOptimization
+        {
+            public Target Detect()=>target;
+            public bool CheckCompatibility()=>true;
+            public void ValidateSafety(Change c,bool undo){if(m.Denied==target)throw new UnauthorizedAccessException();}
+            public string GetCurrentState()=>m.Values[target];
+            public void CreateBackup(IJournal j,Session s)=>j.Save(s);
+            public void Apply(Change c){
+                Check(m.Intent&&m.Point);
+                m.Values[target]=c.After;m.Writes++;
+                if(target==m.Fail)throw new IOException("injected partial write");
+                
+            }
+            public bool Verify(string expected)=>GetCurrentState()==expected;
+            public void Rollback(Change c)=>m.Values[target]=c.Before;
+        }
+    }
+    [STAThread] static int Main(string[] args){
+        Directory.CreateDirectory(Sandbox);
+        Sample app=new(3,"example",Path.Combine(Sandbox,"test.exe"),1,1,1,1,0,null,false);
+        string Category(string path,string? signer=null,bool service=false,Options? o=null)=>ProcessClassifier.Classify(app with{Path=path},signer,service,false,o??new(),1).Item1;
+        Test("Unknown is preserved",()=>Check(Category(app.Path)=="Unknown"));
+        Test("Filename is insufficient",()=>Check(Category(Path.Combine(Sandbox,"Spotify.exe"))=="Unknown"));
+        Test("Background classification",()=>Check(Category(StartupRule.Find("Spotify")!.Path,"Spotify AB")=="Background"));
+        Test("Active window",()=>Check(ProcessClassifier.Classify(app with{Window=true},null,false,false,new(),1).Item1=="User app"));
+        Test("Protected component",()=>Check(Category(app.Path,"NVIDIA Corporation")=="Hardware"));
+        Test("Security component",()=>Check(Category(Path.Combine(Sandbox,"anticheat","agent.exe"))=="Security"));
+        Test("Gaming dependency",()=>Check(Category(Path.Combine(Sandbox,"steam","bin.exe"))=="Gaming"));
+        Test("User protection",()=>Check(Category(app.Path,"Spotify AB",false,new(){Protected=[app.Path]})=="Protected"));
+        Test("Service relationship",()=>Check(Category(app.Path,"Spotify AB",true)=="System / service"));
+        Test("Unsupported OS",()=>Check(!SafetyValidator.Supports(new Version(6,3,9600))&&!SafetyValidator.Supports(new Version(10,0,17763))));
+        Test("Windows 10 and 11",()=>Check(SafetyValidator.Supports(new(10,0,19045))&&SafetyValidator.Supports(new(10,0,22631))));
+        Test("Reject arbitrary command",()=>Check(StartupManager.Parse("Spotify",Original+" & example.exe")==null));
+        Test("Reject critical startup",()=>Check(!StartupManager.AllowedName("SecurityHealth")&&!StartupManager.AllowedName("OneDrive")));
+        Test("Reject UNC and command options",()=>Check(!Executable(@"\\server\test.exe")&&!Executable(app.Path+" /abc")));
+        Test("Reject invalid preferences",()=>Throws(()=>new Options{Startup=["Windows Defender"]}.Validate()));
+        Test("Startup registry string round trip",()=>{Model m=new();var s=Batch(Startup);m.Engine.Execute(s,false,default);Check(s.Pending&&m.Values[Startup]==StartupManager.Missing);m.Restore(s);Check(m.Values[Startup]==Original&&!s.Pending);});
+        Test("Missing registry value never synthesized",()=>{Model m=new();m.Values[Startup]=StartupManager.Missing;var s=Batch(Startup);m.Engine.Execute(s,false,default);m.Restore(s);Check(m.Writes==0&&m.Values[Startup]==StartupManager.Missing);});
+        Test("Power plan restoration",()=>{Model m=new();var s=Batch(Power);m.Engine.Execute(s,false,default);Check(m.Values[Power]==PowerPlanManager.High);m.Restore(s);Check(m.Values[Power]==Balanced);});
+        Test("Power rejected outside gaming",()=>Check(!SafetyValidator.Shape(New(Power),false)));
+        Test("Gaming and streaming settings isolated",()=>Check(!SafetyValidator.Shape(New(Startup),true)&&SafetyValidator.Shape(New(Menu),true)));
+        Test("Automatic gaming disabled by default",()=>Check(!new Options().Automatic&&new GamingModeManager().Observe(false,true,false,false)==GameAction.None));
+        Test("Game edge activation and last game exit",()=>{GamingModeManager g=new();Check(g.Observe(true,true,false,false)==GameAction.Start);Check(g.Observe(true,true,false,true)==GameAction.None);Check(g.Observe(true,false,true,true)==GameAction.None);Check(g.Observe(true,false,false,true)==GameAction.Restore);});
+        Test("Manual override suppresses repeat",()=>{GamingModeManager g=new();g.Observe(true,true,false,false);g.ManualStop();Check(g.Observe(true,true,false,false)==GameAction.None);});
+        Test("Verified encrypted backup and recovery",()=>{
+            BackupManager b=new(Sandbox);
+            var s=Batch(Startup);s.Changes[0].Result="Writing";b.Save(s);
+            Check(!System.Text.Encoding.UTF8.GetString(File.ReadAllBytes(Directory.GetFiles(Sandbox,"*.kopt").Single())).Contains(Original));
+            var r=b.Load().Single();Check(r.Pending&&r.Changes[0].Before==Original);
+            Model m=new();m.Values[Startup]=StartupManager.Missing;m.Restore(r);Check(m.Values[Startup]==Original&&!r.Pending);
+        });
+        Test("Invalid backup isolated",()=>{var b=new BackupManager(Sandbox);File.WriteAllText(Path.Combine(Sandbox,"bad.kopt"),"invalid");b.Load();Check(b.Blocked&&b.Errors.Count>0);});
+        Test("Preference round trip",()=>{BackupManager b=new(Sandbox);b.SaveOptions(new(){Games=[app.Path]});Check(b.LoadOptions().Games.Single()==app.Path);});
+        Test("Failed backup blocks writes",()=>{Model m=new(){BadBackup=true};Throws(()=>m.Engine.Execute(Batch(Animation),false,default));Check(m.Writes==0&&!m.Point);});
+        Test("Invalid encrypted target blocked",()=>{
+            var b=new BackupManager(Path.Combine(Sandbox,"sub"));
+            b.Save(Batch(new Target(Kind.Startup,"SecurityHealth")));
+            Check(b.Load().Count==0&&b.Blocked);
+        });
+        Test("Restore interrupted midway is idempotent",()=>{
+            var s=Batch(Menu);s.Changes.Single().Result="Restoring";
+            Model m=new();m.Restore(s);Check(!s.Pending&&m.Values[Menu]=="On");
+        });
+        Test("Recovery after permission failure",()=>{
+            var s=Batch(Menu);Model m=new();m.Engine.Execute(s,false,default);m.Denied=Menu;
+            m.Restore(s);Check(s.Pending&&s.Changes.Single().Result=="Restore pending");
+            m.Denied=null;m.Restore(s);Check(!s.Pending);
+        });
+        Test("Duplicate targets rejected",()=>{Model m=new();Throws(()=>m.Engine.Execute(Batch(Menu,Menu),false,default));Check(m.Writes==0);});
+        Test("Preserve replaced registration",()=>{
+            var s=Batch(Startup);Model m=new();m.Engine.Execute(s,false,default);m.Values[Startup]="changed";
+            m.Restore(s);Check(m.Values[Startup]=="changed"&&s.Pending);
+        });
+        Test("Mixed captures rejected",()=>{
+            string path=Path.Combine(Sandbox,"mixed.csv");
+            File.WriteAllLines(path,new[]{"Application,FrameTime,SwapChainAddress"}.Concat(Enumerable.Repeat("a.exe,20,1",600)).Append("a.exe,20,2"));
+            Throws(()=>Benchmark.Read(path,default));
+        });
+        Test("Dry run",()=>{Model m=new();m.Engine.Execute(Batch(Animation),true,default);Check(m.Writes==0&&!m.Point&&!m.Intent);});
+        Test("Permission denied",()=>{Model m=new(){Denied=Animation};var s=Batch(Animation);m.Engine.Execute(s,false,default);Check(!s.Pending&&m.Writes==0&&m.Steps.Last().Failed==1);});
+        Test("Cancellation before mutation",()=>{Model m=new();var c=new CancellationTokenSource();m.OnSave=()=>{if(m.Intent)c.Cancel();};m.Engine.Execute(Batch(Animation),false,c.Token);Check(m.Writes==0);});
+        Test("Independent partial failure with rollback",()=>{Model m=new(){Fail=Menu};var s=Batch(Menu,Animation);m.Engine.Execute(s,false,default);Check(m.Values[Menu]=="On"&&m.Values[Animation]=="Off"&&m.Steps.Last().Failed==1);});
+        Test("Idempotent repeated optimization",()=>{Model m=new();var s=Batch(Animation);m.Engine.Execute(s,false,default);m.Engine.Execute(Batch(Animation),false,default);Check(m.Writes==1);m.Restore(s);m.Restore(s);Check(m.Values[Animation]=="On");});
+        Test("Preserve newer user power value",()=>{Model m=new();var s=Batch(Power);m.Engine.Execute(s,false,default);m.Values[Power]="Other";m.Restore(s);Check(m.Values[Power]=="Other"&&s.Changes[0].Result=="Conflict");});
+        Test("Change just before write preserved",()=>{Model m=new();m.OnSave=()=>{if(m.Intent)m.Values[Animation]="Off";};m.Engine.Execute(Batch(Animation),false,default);Check(m.Writes==0&&m.Values[Animation]=="Off");});
+        Test("Nested operation blocked",()=>{Model m=new();var engine=m.Engine;bool rejected=false;m.OnSave=()=>{try{engine.Execute(Batch(Menu),true,default);}catch{rejected=true;}};engine.Execute(Batch(Animation),false,default);Check(rejected);});
+        Test("Real step totals",()=>{Model m=new();m.Engine.Execute(Batch(Animation,Menu),false,default);Check(m.Steps.Last() is {Total:2,Done:2,Success:2});});
+        Test("Cleanup rejects personal and nested files",()=>Check(!CleanupManager.Matches(Path.Combine(Local,@"Temp\app\game.exe.123.dmp"))&&!CleanupManager.Matches(Path.Combine(Local,@"Temp\notes.txt"))));
+        Test("Locked file skipped",()=>{
+            string file=Path.Combine(Sandbox,"test.exe.123.dmp");File.WriteAllText(file,"MDMP");using var locked=File.Open(file,FileMode.Open,FileAccess.Read,FileShare.None);
+            Throws(()=>CleanupManager.OpenForInspection(file));Throws(()=>CleanupManager.Read(file));Check(File.Exists(file));
+        });
+        Test("Benchmark timing and compatibility",()=>{
+            string path=Path.Combine(Sandbox,"timing.csv");File.WriteAllLines(path,new[]{"Application,MsBetweenPresents"}.Concat(Enumerable.Repeat("test.exe,20",600)));
+            var b=Benchmark.Read(path,default);Check(b.Low==50&&b.Fps==50&&b.Spikes==0&&b.Matches(b)&&!b.Matches(b with{Application="other"})&&!b.Matches(b with{Seconds=30}));
+        });
+        Test("PID reuse discarded",()=>Check(SystemScanner.Usage(app,new(){{3,app with{Start=2}}},1)==null));
+        Test("Closing without a game cannot restore all",()=>{
+            var safe=Batch(Startup);safe.Changes.Single().Result="Applied";
+            Throws(()=>RestoreSelection.Select([safe],null,null,false,true));
+            Throws(()=>RestoreSelection.Select([safe],null,null,true,false));
+            Throws(()=>RestoreSelection.Select([safe],safe,null,true,false));
+            Check(RestoreSelection.Select([safe],null,null,false,false).Count==1);
+        });
+        Test("Automatic exit leaves conflicts and persistent changes alone",()=>{
+            var safe=Batch(Startup);safe.Changes.Single().Result="Applied";
+            var active=Batch(Power,Animation);active.Changes[0].Result="Conflict";active.Changes[1].Result="Applied";
+            var pick=RestoreSelection.Select([safe,active],active,null,true,false);
+            Check(pick.Count==1&&pick[0].c.Target==Animation);
+        });
+        Test("Battery recovery isolates temporary power",()=>{
+            var s=Batch(Power,Animation);Model m=new();m.Engine.Execute(s,false,default);
+            Check(GamingModeManager.PlanToRestore(s,true)==null);
+            var c=GamingModeManager.PlanToRestore(s,false)!;
+            m.Engine.Restore([(s,c)],default);
+            Check(m.Values[Power]==Balanced&&m.Values[Animation]=="Off"&&s.Pending&&GamingModeManager.PlanToRestore(s,false)==null);
+        });
+        Test("No battery retry loop after conflict",()=>{
+            var s=Batch(Power);s.Changes.Single().Result="Conflict";
+            Check(GamingModeManager.PlanToRestore(s,false)==null);
+        });
+        Test("Manual restarts can observe exit",()=>{
+            var w=new GamingModeManager();w.Observe(true,true,false,false);w.ManualStop();w.ManualStart(true);
+            Check(w.Observe(false,false,false,true)==GameAction.Restore);
+        });
+        Test("Keep current closes conflict without writing",()=>{
+            Model m=new();var s=Batch(Power);m.Engine.Execute(s,false,default);m.Values[Power]="Other";m.Restore(s);
+            m.Engine.KeepNewer(s,s.Changes.Single());m.Restore(s);
+            Check(m.Writes==1&&!s.Pending&&s.Changes.Single().Retired&&m.Values[Power]=="Other");
+        });
+        Test("Cannot retire ordinary change",()=>{
+            Model m=new();var s=Batch(Power);m.Engine.Execute(s,false,default);Throws(()=>m.Engine.KeepNewer(s,s.Changes.Single()));Check(s.Pending);
+        });
+        Test("Retirement rejects changed conflict",()=>{
+            Model m=new();var s=Batch(Power);m.Engine.Execute(s,false,default);m.Values[Power]="Other";m.Restore(s);
+            m.Values[Power]=PowerPlanManager.High;Throws(()=>m.Engine.KeepNewer(s,s.Changes.Single()));Check(s.Pending);
+        });
+        Test("Failed conflict save retains rollback",()=>{
+            Model m=new();var s=Batch(Power);m.Engine.Execute(s,false,default);m.Values[Power]="Other";m.Restore(s);
+            m.BadBackup=true;Throws(()=>m.Engine.KeepNewer(s,s.Changes.Single()));Check(s.Pending&&!s.Changes.Single().Retired);
+        });
+        Test("Foreground switches and reused PID excluded",()=>{
+            var data=new BackgroundSamples();var before=new Dictionary<int,Sample>{{3,app}};
+            Check(data.Add(before,before,1,7,9)==null&&data.Add(before,before,1,3,3)==null);
+            Check(data.Add(before,new(){{3,app with{Start=2}}},1,9,9)==null&&data.Intervals==0);
+        });
+        Test("Background contribution normalized over stable samples",()=>{
+            var data=new BackgroundSamples();var first=new Dictionary<int,Sample>{{3,app}};
+            var next=new Dictionary<int,Sample>{{3,app with{Cpu=app.Cpu+100000L*Environment.ProcessorCount}}};
+            Check(data.Add(first,next,1,9,9)==1&&data.Add(next,next,1,9,9)==0);
+            Check(data.Intervals==2&&data.Top().Single().Cpu==0.5);
+        });
+        Test("Missing readings have no delta",()=>Check(Comparison.Delta(null,2)=="—"&&Comparison.Delta(4,null)=="—"));
+        Test("Signed memory and count changes",()=>Check(Comparison.Delta(4,2,"","0")=="−2"&&Comparison.Delta(100,2048,"bytes").StartsWith("+")));
+        Test("New baseline clears stale comparison",()=>{
+            var pair=new Comparison();Reading r=new(DateTimeOffset.Now,new(5,1,12,30,4,50,6),[],10);
+            Throws(()=>pair.Record(false,r));pair.Record(true,r);pair.Record(false,r);Check(pair.B!=null);
+            pair.Record(true,r);Check(pair.A==r&&pair.B==null);
+        });
+        Test("All startup rules reject command extensions and wrong signers",()=>{
+            Check(StartupRule.Rules.Length==StartupRule.Rules.Select(r=>r.Name).Distinct().Count());
+            foreach(var r in StartupRule.Rules){
+                var accepted="\""+r.Path+"\""+r.Args.First();
+                Check(StartupManager.Parse(r.Name,accepted)==r.Path&&StartupManager.Parse(r.Name,accepted+" --update")==null);
+                Check(!r.Accepts("Unrecognized",new(),false)&&!r.Accepts(null,new(),false));
+                Check(!r.Accepts(r.Publishers[0],new(){Games=[r.Path]},false)&&!r.Accepts(r.Publishers[0],new(){Protected=[r.Path]},false));
+                Check(r.Accepts(r.Publishers[0],new(),false));
+            }
+        });
+        Test("Browser assistant and main executable are distinct",()=>{
+            var rule=StartupRule.Find("Opera GX Stable")!;
+            var helper=StartupRule.Find("Opera GX Browser Assistant")!;
+            Check(!rule.Matches("\""+helper.Path+"\" --autostart")&&!helper.Matches("\""+rule.Path+"\" --autostart"));
+            Check(!helper.Matches("\""+helper.Path+"\" --update")&&!StartupManager.AllowedName("Opera scheduled Autoupdate"));
+        });
+        Test("Overlay, launcher and sync registrations rejected",()=>{
+            foreach(var name in new[]{"Discord","EpicGamesLauncher","OneDrive","Steam","NVIDIA App","OBS Studio","Logitech G HUB","Razer Synapse"})
+                Check(!StartupManager.AllowedName(name));
+        });
+        Test("Startup observations aggregate exact paths only",()=>{
+            var row=new StartupItem("App","Test",app.Path,"—","Registered","Keep","Unknown");
+            var one=new ProcessRow("test",100,"Unknown",1,500,200,0,"—",app.Path,"");
+            var captured=row.WithActivity([one,one with{PID=101},one with{PID=102,Path=app.Path+".exe"}]);
+            Check(captured.Observed.StartsWith("2 running")&&captured.Impact=="Unmeasured"&&!captured.Eligible);
+        });
+        Test("Legacy selections migrate once",()=>{
+            var o=new Options{Animations=true,Menus=true,PerformancePlan=true,TemporaryAnimations=true};
+            o.Upgrade();o.Upgrade();o.Validate();
+            Check(o.CustomEffects.Count==2&&o.SelectedGame.PerformancePlan&&o.SelectedGame.Effects.SequenceEqual([Kind.Animation]));
+        });
+        Test("Gaming and streaming settings are independent",()=>{
+            Options o=new();o.SelectedGame.Effects.Add(Kind.Combo);o.SelectedGame.PauseCharts=true;
+            o.Streaming=true;Check(!o.SelectedGame.PauseCharts&&o.SelectedGame.Effects.Count==0);
+            o.SelectedGame.PerformancePlan=true;o.Streaming=false;Check(!o.SelectedGame.PerformancePlan&&o.SelectedGame.PauseCharts);
+        });
+        Test("Reject unlisted custom settings",()=>{
+            Throws(()=>new Options{CustomEffects=[(Kind)789]}.Validate());
+            Throws(()=>new Options{Play=new(){Effects=[Kind.Power]}}.Validate());
+            Throws(()=>new Options{Broadcast=new(){Effects=[Kind.Startup]}}.Validate());
+            Throws(()=>new Options{CustomEffects=[Kind.Animation,Kind.Animation]}.Validate());
+        });
+        Test("Each effect journals and rolls back in both modes",()=>{
+            foreach(bool game in new[]{true,false}){
+                var targets=Effect.All.Select(e=>new Target(e.Id)).ToArray();
+                var s=Batch(targets) with{Gaming=game};
+                Model m=new();foreach(var target in targets)m.Values[target]="On";
+                m.Engine.Execute(s,false,default);Check(m.Writes==targets.Length&&targets.All(x=>m.Values[x]=="Off"));
+                m.Restore(s);Check(!s.Pending&&targets.All(x=>m.Values[x]=="On"));
+            }
+        });
+        Test("Dashboard suspension and recovery affect only the test process",()=>{
+            var o=new Options();o.SelectedGame.PauseCharts=true;
+            var session=Planner.Build(o,true,false,[],_=>{});
+            Check(session.Changes.Count==1&&session.Changes[0].Target.Kind==Kind.Sampling);
+            bool point=false;
+            var engine=new OptimizationEngine(new Model(),tg=>new WindowsOptimization(tg,o,true),()=>{point=true;return "";},new(_=>{},_=>{}));
+            engine.Execute(session,false,default);Check(DashboardSampling.Paused&&!point);
+            engine.Restore([(session,session.Changes[0])],default);Check(!DashboardSampling.Paused&&!session.Pending);
+        });
+        Test("Custom profile can exclude approved startup",()=>{
+            var plan=Planner.Build(new Options{IncludeStartup=false,Startup=["Spotify"]},false,true,[],_=>throw new Exception());
+            Check(plan.Changes.Count==0);
+        });
+        Test("Cleanup rejects malformed report names",()=>{
+            var temp=Path.Combine(Local,"Temp");
+            Check(!CleanupManager.Matches(Path.Combine(temp,"WER."+new string('-',36)+".tmp.txt")));
+            Check(CleanupManager.Matches(Path.Combine(temp,"WER1234.tmp.mdmp")));
+            Check(!CleanupManager.Matches(Path.Combine(temp,"WER1234.tmp.txt")));
+            Check(CleanupManager.Matches(Path.Combine(temp,$"WER.{Guid.NewGuid():D}.tmp.WERInternalRequest.xml")));
+        });
+        if(args.Contains("--read-only"))ReadOnly();
+        Console.WriteLine($"{passed} passed, {failed} failed");return failed>0?1:0;
+    }
+    static void ReadOnly(){
+        var progress=new ProgressReporter(_=>{},_=>{});
+        ScanReport? report=null;Live? snapshot=null;
+        Test("Read-only scanner",()=>{
+            report=Task.Run(()=>SystemScanner.Scan(new(),progress,default)).GetAwaiter().GetResult();
+            Console.WriteLine($"Processes {report.Processes.Count}, signed {report.Processes.Count(x=>x.Publisher!="—")}, private WS {report.Processes.Count(x=>x.Private!=null)}, startup {report.Startup.Count}, tasks {report.Startup.Count(x=>x.Source=="Boot / logon")}, services {report.Services.Count}, warnings {report.Warnings.Count}");
+            foreach(var warning in report.Warnings.Distinct().Take(5))Console.WriteLine(warning);
+            Check(report.Processes.Any(r=>r.PID==Environment.ProcessId));
+            Check(report.Processes.Any(r=>r.Private>0)&&report.Services.Count>0&&report.Device.GPU!="Unavailable");
+            Check(report.Processes.All(r=>r.Private==null||r.Private<=r.Ram));
+        });
+        Test("Native counters",()=>{using var monitor=new PerformanceMonitor();Thread.Sleep(1200);snapshot=monitor.Read();Console.WriteLine($"CPU {snapshot.Cpu.HasValue} GPU {snapshot.Gpu.HasValue} disk {snapshot.Disk.HasValue} standby {snapshot.Standby.HasValue}");Check(snapshot.Total>0&&snapshot.Cpu!=null);});
+        Test("Read existing schemes",()=>Check(PowerPlanManager.Plans().ContainsKey(PowerPlanManager.Current())));
+        Test("Current process path detection",()=>Check(SystemScanner.Playing([Environment.ProcessPath!],out _)));
+        Test("Native animation read",()=>Check(new WindowsOptimization(Animation,new(),false).GetCurrentState() is "On" or "Off"));
+        Test("Native reads for every desktop effect",()=>{
+            foreach(var effect in Effect.All){string value=effect.Read();Console.WriteLine(effect.Label+" = "+value);Check(value is "On" or "Off");}
+        });
+        Test("All eligible startup rows pass dry run only",()=>{
+            var approved=report!.Startup.Where(r=>r.Eligible).Select(r=>r.Name).ToList();
+            var o=new Options{Startup=approved};
+            var s=Planner.Build(o,false,false,[],_=>{});
+            Console.WriteLine($"Eligible startup entries {approved.Count}, preview {s.Changes.Count}");
+            Check(s.Changes.Count==approved.Count);
+            var engine=new OptimizationEngine(new Model(),tg=>new WindowsOptimization(tg,o,false),()=>throw new Exception(),progress);
+            engine.Execute(s,true,default);Check(!s.Pending);
+        });
+        Test("Actual dry-run planner",()=>{var s=Planner.Build(new(){Animations=true,Menus=true},false,true,[],_=>{});var engine=new OptimizationEngine(new Model(),t=>new WindowsOptimization(t,new(),false),()=>throw new Exception(),progress);engine.Execute(s,true,default);Check(!s.Pending);});
+        Test("Multiple game paths exact matching",()=>{
+            var current=Environment.ProcessPath!;
+            var alternative=Path.Combine(Sandbox,Path.GetFileName(current));
+            Check(!SystemScanner.Playing([alternative],out _));
+            Check(SystemScanner.Playing([Path.Combine(Sandbox,"other.exe"),alternative,current],out _));
+        });
+        Reading ReadSample(){
+            var bg=new BackgroundSamples();
+            var m=Measurement.Take(progress,"Sample",default,bg);Check(m.Cpu!=null&&m.Available>0&&m.Processes>0);
+            return new(DateTimeOffset.Now,m,bg.Top(),bg.Intervals);
+        }
+        Reading? first=null,second=null;
+        Test("Live ten-second measurement",()=>first=ReadSample());
+        Test("Live follow-up measurement",()=>{second=ReadSample();Check(second.Completed>first!.Completed);});
+        Test("Offscreen WPF eight pages",()=>{
+            var app=new Application();
+            var view=new MainWindow(Sandbox,false);
+            var dir=Path.Combine(Environment.CurrentDirectory,".build","views");Directory.CreateDirectory(dir);
+            for(int i=0;i<8;i++){
+                var surface=view.RenderForTest(i,report!.Device,snapshot!,report);
+                var bitmap=new RenderTargetBitmap(794,568,96,96,PixelFormats.Pbgra32);
+                bitmap.Render(surface);
+                PngBitmapEncoder encoder=new();encoder.Frames.Add(BitmapFrame.Create(bitmap));
+                using var output=File.Create(Path.Combine(dir,$"page{i}.png"));encoder.Save(output);
+            }
+            Test("Comparison renders live measurements",()=>{
+                var surface=view.RenderComparison(first!,second!);
+                var bitmap=new RenderTargetBitmap(794,568,96,96,PixelFormats.Pbgra32);
+                bitmap.Render(surface);PngBitmapEncoder encoder=new();encoder.Frames.Add(BitmapFrame.Create(bitmap));
+                using var output=File.Create(Path.Combine(dir,"page8.png"));encoder.Save(output);
+            });
+            view.Close();
+        });
+    }
+}

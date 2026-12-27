@@ -1,0 +1,14 @@
+.build/
+**/bin/
+**/obj/
+Release/
+releases.json
+*.user
+OpenSource/
+*.kopt
+preferences.dat
+activity.log*
+*.pfx
+*.key
+.env
+.vs/
