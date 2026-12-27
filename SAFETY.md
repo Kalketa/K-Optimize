@@ -36,6 +36,12 @@ Only direct children of the current user's local CrashDumps, Temp and Microsoft 
 
 No scanning of Downloads, Desktop, game saves, browser data, developer projects, virtual environments, AI models or personal media is conducted for cleanup. Windows Storage is an external settings page. Any deletion you choose there follows Windows rules.
 
+## RAM and external cleanup
+
+RAM check is read-only. K-Optimize never flushes the Windows standby list, purges system caches, trims application working sets or forces a garbage collection. Clear app cache removes references to temporary scan and comparison results only. The runtime schedules collection.
+
+The [Windows Disk Cleanup](https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/cleanmgr) button requires confirmation and opens the local Windows system executable without arguments. K-Optimize supplies no category selections and invokes no unattended mode. Review the Windows selections, including defaults. Leave personal files, Downloads, Recycle Bin, drivers, rollback material and shader caches untouched. External cleanup is outside the journal.
+
 ## Privacy and validation boundaries
 
 The optional **Settings → Copy report** button replaces the clipboard contents with the displayed summary. Windows clipboard history and sync preferences apply. It includes the application version, Windows build, architecture, scaling, availability of selected counters and the performance plan, and scan status. It omits process names, paths, detailed hardware names and log messages. Review it before sharing.

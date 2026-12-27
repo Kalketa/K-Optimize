@@ -26,6 +26,7 @@ record Options
     public bool Streaming {get;set;}
     public bool Automatic {get;set;}
     public bool Notify {get;set;}=true;
+    public bool SlowDashboard {get;set;}
     public bool IncludeStartup {get;set;}=true;
     public List<Kind> CustomEffects {get;init;}=[];
     public GamePreferences? Play {get;set;}
@@ -43,7 +44,8 @@ record Options
     internal static void ValidateEffects(List<Kind> list)=>Require(list!=null&&list.All(Effect.Known)&&list.Count==list.Distinct().Count(),"Unsupported or duplicate effect");
     public void Validate(){
         Require(Games is {Count:<=128} && Protected is {Count:<=512} && Startup is {Count:<=16}
-            && Games.Concat(Protected).All(Executable) && Startup.All(StartupManager.AllowedName),"Invalid settings. Changes blocked.");
+            && Games.Concat(Protected).All(Executable) && Startup.All(StartupManager.AllowedName)
+            && Startup.Distinct(StringComparer.OrdinalIgnoreCase).Count()==Startup.Count,"Invalid settings. Changes blocked.");
         ValidateEffects(CustomEffects);Play?.Validate();Broadcast?.Validate();
         Require(GameProfiles is {Count:<=128}&&GameProfiles.Keys.All(Games.Contains)&&
             Games.Distinct(StringComparer.OrdinalIgnoreCase).Count()==Games.Count,"Invalid game profile assignment.");

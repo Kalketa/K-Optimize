@@ -17,7 +17,8 @@ public partial class MainWindow
             lastReview=report;
             reviewTab=1;
         }
-        Header(Act(report==null?"Scan system":"Scan again",Scan,"\uE721",Accent));
+        Header(Act("RAM check",()=>SelectReview(6),"\uE7F4",reviewTab==6?"#463A6B":""),new Border{Width=7},
+            Act(report==null?"Scan system":"Scan again",Scan,"\uE721",Accent));
         string[] titles=["Profiles","Processes","Device","Windows","Compare","Apps"];
         var tabs=Spread(5,titles.Select((label,index)=>
             Act(label,()=>SelectReview(index),"",reviewTab==index?"#463A6B":"#20212B")).ToArray());
@@ -29,6 +30,7 @@ public partial class MainWindow
             case 3:WindowsPage();return;
             case 4:ComparePage();return;
             case 5:AppsPage();return;
+            case 6:MemoryPage();return;
         }
         bool canEdit=gaming==null;
         if(!canEdit)Put(Card(Pair(Txt("Temporary gaming settings are active.",13,Aqua),Act("Open Restore",()=>Go(5)))));
@@ -186,6 +188,8 @@ public partial class MainWindow
     }
     void SettingsPage(){
         Header(Act("Protect app",()=>AddPath(false),"\uE710",Accent));
+        Put(Card(Stack(Choice("Reduce dashboard polling",options.SlowDashboard,on=>{options.SlowDashboard=on;nextDashboard=0;}),
+            Note("Update charts every six seconds instead of two. This reduces sampling work but can miss short spikes. Game and power checks keep their normal interval.",Dim,2))));
         Put(Card(Stack(Txt("Protected applications",15,Bright,true),
             Note("These executable paths are excluded from startup optimization. Windows, security, gaming and hardware dependencies stay protected even if this list is empty."),Divider(),PathList(false,true))));
         Section("Compatibility report");

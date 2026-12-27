@@ -31,15 +31,21 @@ public partial class MainWindow
             var toolbar=Pair(total,Inline(Symbol("\uE721",Dim,13),filter,eligible,reset));
             toolbar.Margin=new(0,0,0,8);
             Put(toolbar);
-            var selected=Txt(count==0?"No eligible items. Windows startup opens the system controls.":$"{count} eligible   ·   Select a row to review its recommendation.",12,Dim);
+            var selected=Txt("",12,Dim);
+            void ShowHint(){
+                selected.Text=table.Items.Count==0?"No matching entries. Reset to see all registrations.":count==0?
+                    "No eligible items. Windows startup opens the system controls.":$"{count} eligible overall   ·   Select a row to review it.";
+            }
+            filter.TextChanged+=(_,_)=>ShowHint();eligible.Click+=(_,_)=>ShowHint();
+            reset.Click+=(_,_)=>ShowHint();ShowHint();
             var approve=Act("Approve",()=>{
-                if(table.SelectedItem is StartupItem s&&s.Eligible&&!options.Startup.Contains(s.Name)){
+                if(table.SelectedItem is StartupItem s&&s.Eligible&&options.Startup.Count<16&&!options.Startup.Contains(s.Name,StringComparer.OrdinalIgnoreCase)){
                     options.Startup.Add(s.Name);SaveOptions();Go(3);
                 }
             },"\uE73E","",false);
             table.SelectionChanged+=(_,_)=>{
                 var s=table.SelectedItem as StartupItem;
-                approve.IsEnabled=s is {Eligible:true}&&!options.Startup.Contains(s.Name)&&gaming==null;
+                approve.IsEnabled=s is {Eligible:true}&&options.Startup.Count<16&&!options.Startup.Contains(s.Name,StringComparer.OrdinalIgnoreCase)&&gaming==null;
                 selected.Text=s==null?"Select an entry.":$"{s.Name}   ·   {s.Publisher}\n{s.Path}\nAt scan   ·   {s.Observed}\n{s.Advice}   ·   {s.Reason}";
             };
             Put(table,Card(Stack(Pair(selected,approve),
@@ -66,6 +72,12 @@ public partial class MainWindow
     }
     void CleanupPage(){
         Header(Act("Windows storage",()=>OpenSetting("ms-settings:storagesense")),new Border{Width=8},Act("Scan files",ScanFiles,"\uE721",Accent));
+        Put(Card(Stack(Pair(Txt("Memory and scan cache",15,Bright,true),Act("RAM check",()=>SelectReview(6),"\uE7F4")),
+            Note("Measure pressure and review applications by private RAM. Windows reuses standby memory as needed."),
+            Divider(),Pair(Txt("Discard K-Optimize scan results and temporary comparisons. Settings and saved backups stay intact.",12,Dim),
+            Act("Clear app cache",ClearReports,"","",HasReports)))));
+        Put(Card(Stack(Pair(Txt("Windows Disk Cleanup",15,Bright,true),Act("Review in Windows",OpenDiskCleanup,"\uE8A7","",CanOpenDiskCleanup())),
+            Note("Review temporary files or Delivery Optimization files if offered. Leave Downloads, Recycle Bin, drivers, rollback files and shader caches unchecked. Windows controls deletion. It can be permanent."))));
         Put(Card(Stack(Txt("Old Windows diagnostics",15,Bright,true),Note("Review local crash dumps and Windows Error Reporting temporary files older than 30 days. Locked files, links and unrecognized formats are excluded."),
             Divider(),Txt("Permanent deletion    /    Moderate risk",12,"#F5CB96",true),Note("Free storage at the cost of diagnostic history. Deleted files cannot be restored by K-Optimize. No restart required."))));
         if(cleanup==null){

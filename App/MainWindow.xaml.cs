@@ -62,6 +62,8 @@ public partial class MainWindow:Window
     int page;
     readonly Stopwatch clock=new();
     readonly DispatcherTimer timer=new(){Interval=TimeSpan.FromSeconds(2)};
+    long nextDashboard;
+    bool initialized;
     readonly GamingModeManager watcher=new();
     readonly ConcurrentQueue<Step> messages=new();
     PerformanceMonitor? monitor;
@@ -106,14 +108,28 @@ public partial class MainWindow:Window
                 }
             });
             if(store.Errors.Count>0)Alert(string.Join("\n",store.Errors.Take(5)));
-            timer.Start();await Tick();
+            initialized=true;ScheduleMonitoring();await Tick();
         };
+        StateChanged+=(_,_)=>ScheduleMonitoring();
         Closing+=ClosingWindow;
         Closed+=(_,_)=>{closed=true;timer.Stop();paint.Stop();if(!sampling)monitor?.Dispose();};
     }
     void Minimize(object s,RoutedEventArgs e)=>WindowState=WindowState.Minimized;
     void Maximize(object s,RoutedEventArgs e)=>WindowState=WindowState==WindowState.Maximized?WindowState.Normal:WindowState.Maximized;
     void Exit(object s,RoutedEventArgs e)=>Close();
+    internal static int PollSeconds(bool dashboard,bool slow,bool watch)=>watch?2:dashboard?slow?6:2:0;
+    bool NeedDashboard=>!closed&&!counterFault&&!DashboardSampling.Paused&&page==0&&WindowState!=WindowState.Minimized;
+    void ScheduleMonitoring(){
+        if(!initialized||closed)return;
+        var dashboard=NeedDashboard;
+        if(!dashboard&&!sampling){
+            monitor?.Dispose();monitor=null;nextDashboard=0;
+        }
+        bool watch=gaming!=null||(!blocked&&configuredAuto&&options.Automatic&&options.Games.Count>0);
+        int seconds=PollSeconds(dashboard,options.SlowDashboard,watch);
+        if(seconds==0){timer.Stop();return;}
+        timer.Interval=TimeSpan.FromSeconds(seconds);timer.Start();
+    }
     async void ClosingWindow(object? s,CancelEventArgs e){
         if(allowClose)return;
         if(busy){e.Cancel=true;cancel?.Cancel();return;}
@@ -135,6 +151,7 @@ public partial class MainWindow:Window
             b.Foreground=i==page?new SolidColorBrush(Color.FromRgb(196,174,255)):new SolidColorBrush(Color.FromRgb(180,182,201));
         }
         RenderPage(page);
+        ScheduleMonitoring();
         if(IsLoaded&&SystemParameters.ClientAreaAnimation)Body.BeginAnimation(OpacityProperty,new DoubleAnimation(.68,1,TimeSpan.FromMilliseconds(130)));
     }
     internal FrameworkElement RenderForTest(int index,Hardware data,Live snapshot,ScanReport? scan=null,Session? session=null,bool hidePlanName=false){
@@ -191,7 +208,7 @@ public partial class MainWindow:Window
             Alert(summary);
         }finally{
             paint.Stop();Paint();clock.Stop();
-            logText=store.History();
+            logText="";
             Nav.IsEnabled=Body.IsEnabled=HeaderTools.IsEnabled=true;Shade.Visibility=Visibility.Collapsed;
             busy=false;cancel=null;Go(page);
             if(store.Errors.Count>errorsAtStart)Alert(store.Errors.Last());
@@ -201,7 +218,8 @@ public partial class MainWindow:Window
         if(closed||busy||checking||dialogOpen)return;
         checking=true;
         try{
-            if(!DashboardSampling.Paused&&!counterFault&&page==0&&WindowState!=WindowState.Minimized&&!sampling){
+            if(NeedDashboard&&!sampling&&Environment.TickCount64>=nextDashboard){
+                nextDashboard=options.SlowDashboard?Environment.TickCount64+5900:0;
                 sampling=true;
                 try{
                     live=await Task.Run(()=>(monitor??=new PerformanceMonitor()).Read());
@@ -209,7 +227,7 @@ public partial class MainWindow:Window
                 }catch(Exception e){
                     counterFault=true;summary="Live counters unavailable • "+e.Message;store.Log(summary);
                     if(!closed&&!busy)Go(page);
-                }finally{sampling=false;if(closed)monitor?.Dispose();}
+                }finally{sampling=false;if(!NeedDashboard){monitor?.Dispose();monitor=null;nextDashboard=0;}}
             }
             if(closed||busy||dialogOpen)return;
             if(gaming!=null&&GamingModeManager.PlanToRestore(gaming,PowerPlanManager.Plugged) is Change power){

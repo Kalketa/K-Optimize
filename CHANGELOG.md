@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.4.0
+
+- Added ten-second RAM checks, before-and-after app memory totals, Windows low-memory signals, committed bytes and page inputs. Review startup entries directly from a selected memory result.
+- Added strict background-only startup rules for supported Chrome, Edge and Brave registrations. Known browser policy keys block the action.
+- Added a way to discard temporary app reports, an interactive Windows Disk Cleanup shortcut and a lower-frequency dashboard option. Idle monitoring stops when it has no work.
+- Extended tests for RAM sampling, unavailable readings, memory comparisons, polling, policy checks, command rejection and browser startup rollback.
+
 ## 1.3.1
 
 - Fall back to active Windows display adapters when WMI provides no GPU names. Keep available hardware readings when a registry field or storage volume cannot be inspected.

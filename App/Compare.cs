@@ -29,6 +29,7 @@ sealed class BackgroundSamples
 record Reading(DateTimeOffset Completed,Measurement Metrics,List<CpuContributor> Leaders,int Intervals);
 sealed class Comparison
 {
+    public void Clear(){A=null;B=null;}
     public Reading? A {get;private set;}
     public Reading? B {get;private set;}
     public void Record(bool baseline,Reading value){

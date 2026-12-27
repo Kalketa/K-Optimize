@@ -1,8 +1,8 @@
 ![K-Optimize for Windows x64, open test build](docs/banner.svg)
 
 <p align="center">
-  <strong><a href="https://github.com/jradaic-commits/K-Optimize/releases/download/v1.3.1/K-Optimize-1.3.1-win-x64.zip">Download 1.3.1 for Windows x64</a></strong>
-  &nbsp; · &nbsp; <a href="https://github.com/jradaic-commits/K-Optimize/releases/tag/v1.3.1">Checksums &amp; release notes</a>
+  <strong><a href="https://github.com/jradaic-commits/K-Optimize/releases/download/v1.4.0/K-Optimize-1.4.0-win-x64.zip">Download 1.4.0 for Windows x64</a></strong>
+  &nbsp; · &nbsp; <a href="https://github.com/jradaic-commits/K-Optimize/releases/tag/v1.4.0">Checksums &amp; release notes</a>
   &nbsp; · &nbsp; <strong><a href="https://github.com/jradaic-commits/K-Optimize/issues/new?template=test-report.yml">Send test feedback</a></strong>
 </p>
 
@@ -14,7 +14,7 @@ Free under MIT · Portable · No separate runtime · No account, telemetry or ba
 
 Can you spare a few minutes on a Windows 10 or 11 PC? We especially want reports from laptops, Intel and AMD systems, integrated graphics, multiple GPUs and high-DPI displays. **A successful scan is useful feedback too.** This is an unsigned test build. Keep your Windows protections enabled.
 
-1. Extract the [portable ZIP](https://github.com/jradaic-commits/K-Optimize/releases/download/v1.3.1/K-Optimize-1.3.1-win-x64.zip), verify its checksum and open **K-Optimize.exe**.
+1. Extract the [portable ZIP](https://github.com/jradaic-commits/K-Optimize/releases/download/v1.4.0/K-Optimize-1.4.0-win-x64.zip), verify its checksum and open **K-Optimize.exe**.
 2. On a fresh profile, try **Scan system → Optimize → Apps** and **Gaming Mode → Dry run**. You can finish the test without applying changes or deleting files.
 3. In **Settings**, review **Compatibility report**. Copy it if you want to share it, then [tell us what worked or broke](https://github.com/jradaic-commits/K-Optimize/issues/new?template=test-report.yml). Issues are public. Keep personal details, file paths, raw logs and process lists private.
 
@@ -26,7 +26,7 @@ Can you spare a few minutes on a Windows 10 or 11 PC? We especially want reports
 |:---:|:---:|
 | [![Safe and Custom profile checklists](docs/profiles.png)](docs/profiles.png) | [![Gaming and streaming settings](docs/gaming.png)](docs/gaming.png) |
 
-*Actual WPF views. Graphs show 32 live samples from one test session. Hardware and power plan labels are generalized for privacy. These readings do not establish a performance gain.*
+*WPF views from 1.3.1. Graphs show 32 live samples from one test session. Hardware and power plan labels are generalized for privacy. These readings do not establish a performance gain.*
 
 ## Compatibility
 
@@ -42,18 +42,31 @@ K-Optimize never force-closes processes, adjusts game priorities, clears standby
 
 ## Start here
 
-The source archives require a build. In PowerShell, compare the result of `Get-FileHash .\K-Optimize-1.3.1-win-x64.zip -Algorithm SHA256` with the matching line in **SHA256SUMS.txt** on the release page. The ZIP also includes a separate hash for the EXE. A checksum checks the download against the published file. This release has no publisher signature.
+The source archives require a build. In PowerShell, compare the result of `Get-FileHash .\K-Optimize-1.4.0-win-x64.zip -Algorithm SHA256` with the matching line in **SHA256SUMS.txt** on the release page. The ZIP also includes a separate hash for the EXE. A checksum checks the download against the published file. This release has no publisher signature.
 
 
-1. On x64 Windows 10 build 19041 or newer or Windows 11, extract the portable ZIP and open **K-Optimize.exe**. If building from source, open **Release/K-Optimize/1.3.1/K-Optimize.exe**. Close other instances first. Releases share one user profile and backup folder. Restore active sessions before switching to an older release. Keep the executable on a trusted local disk. The executable is unsigned. Verify its SHA-256 against the release checksum and follow your Windows security policy. Do not disable security controls to run it.
+1. On x64 Windows 10 build 19041 or newer or Windows 11, extract the portable ZIP and open **K-Optimize.exe**. If building from source, open **Release/K-Optimize/1.4.0/K-Optimize.exe**. Close other instances first. Releases share one user profile and backup folder. Restore active sessions before switching to an older release. Keep the executable on a trusted local disk. The executable is unsigned. Verify its SHA-256 against the release checksum and follow your Windows security policy. Do not disable security controls to run it.
 2. Select **Scan system**. The first page of results lists processes by measured CPU. Choose a row to inspect the path and signature or protect it. The Device and Windows tabs show hardware, power and settings information.
 3. In **Startup Manager**, approve individual eligible rows. **Safe optimize** acts only on these approvals. A machine with no eligible entries has nothing to change under Safe.
 4. Choose **Optimize → Profiles → Custom** to select any of eight desktop effects and optionally include approved startup changes. Use **Dry run** to review eligibility. Check the confirmation before applying. Leave the workload stable while the before and after samples run.
 5. Under **Gaming Mode**, select temporary options, then enable or preview. Gaming and Gaming + Streaming save separate selections. You can pause live dashboard queries without stopping game detection. For automatic switching, add actual game executables and explicitly enable detection. Keep K-Optimize open. Selecting a launcher instead of the game can keep the session active until the launcher exits.
-6. **Cleanup** is separate and permanent. Review each file, use Ctrl or Shift to select, then review and confirm deletion. Windows Storage opens the OS page for other categories.
+6. **Cleanup → Scan files** is separate. Deleting selected files is permanent. Review each file, use Ctrl or Shift to select, then review and confirm deletion. Windows Storage opens the OS page for other categories.
 7. Use **Restore** to undo a single item, the latest pending optimization, the latest outstanding gaming session or all changes. Use **Logs** to see skipped work and errors.
 
 Changes to Windows Settings made manually outside this app are outside its backup history. If a game does not expose a path, exit detection cannot be guaranteed. Use End and restore before closing. A crash or forced shutdown can leave a power plan active. On the next launch, review Restore before starting a new session.
+
+## Check RAM before changing anything
+
+1. Open **Optimize → RAM check** and take a ten-second baseline. Look for actual low-memory signals, minimum available RAM and the largest private working sets.
+2. Select an app and choose **Review startup** to look for matching registrations. This runs an inventory if needed. Only approved eligible sign-in changes can be applied. Existing processes stay open.
+3. Save your work and close unused tabs or apps yourself. Use **Measure again** to compare mean available memory and per-executable private memory. A missing measurement or a path absent from the baseline has no delta. Process counts and workloads can change between runs.
+4. If browser tabs dominate, consider [Chrome Memory Saver](https://support.google.com/chrome/answer/12929150) or sleeping tabs in Edge. Keep streaming tools, calls and unsaved sites active. Settings changed in those apps are outside K-Optimize recovery.
+
+Windows can [reuse standby pages on demand](https://learn.microsoft.com/en-us/windows-hardware/test/assessments/results-for-the-memory-footprint-assessment). Standby overlaps available RAM. Commit measures virtual memory obligations. Page inputs include mapped-file reads. A single counter or a large cache alone cannot establish memory pressure.
+
+**Cleanup → Clear app cache** discards temporary K-Optimize reports. Windows manages the physical memory. **Review in Windows** opens the standard interactive Disk Cleanup tool if available. Review every selection. Deletions are permanent. **Settings → Reduce dashboard polling** changes live refresh from two to six seconds. Hidden dashboards release their counter handles and idle polling stops when no gaming checks are required.
+
+![Cleanup and RAM review in K-Optimize 1.4.0](docs/cleanup.png)
 
 ## Find an application across processes
 
@@ -67,7 +80,7 @@ Configure both checklists under **Gaming Mode**. Under **Game detection**, use t
 
 ## Compare without changing Windows
 
-Select **Compare** on the dashboard or **Optimize → Compare**. Choose **Measure baseline**, wait for the ten samples, and repeat with **Measure again**. Keep the same workload and foreground application during both samples. A positive change means the second reading was higher. CPU and disk differences use percentage points. An increase or decrease alone does not establish cause. Replacing the baseline drops the previous comparison. The readouts and process lists stay in memory until exit.
+Select **Compare** on the dashboard or **Optimize → Compare**. Choose **Measure baseline**, wait for the ten samples, and repeat with **Measure again**. Keep the same workload and foreground application during both samples. A positive change means the second reading was higher. CPU and disk differences use percentage points. An increase or decrease alone does not establish cause. Replacing the baseline drops the previous comparison. The readouts and process lists stay in memory until you clear app cache or exit.
 
 Changes use unrounded readings before formatting, so a displayed difference can vary slightly from subtracting the rounded numbers. The three largest contributors are ranked by their measured share of CPU time over usable intervals. An interval needs the same foreground process at both endpoints. A process needs matching creation times and process IDs for an interval to contribute. Work from inaccessible or short-lived processes may be missing. Only positive contributions are listed. No application is closed.
 

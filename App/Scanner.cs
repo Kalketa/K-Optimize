@@ -67,14 +67,15 @@ sealed partial class PerformanceMonitor:IDisposable
     [DllImport("pdh")] static extern uint PdhGetFormattedCounterArrayW(nint counter,uint fmt,ref uint bytes,out uint count,nint result);
     [StructLayout(LayoutKind.Sequential)] struct Value{public uint Status;public double Number;}
     [StructLayout(LayoutKind.Sequential)] struct Item{public nint Name;public Value Data;}
-    nint query,lowHandle=CreateMemoryResourceNotification(0),disk,cache,gpu,reserve,normal,core;
+    nint query,lowHandle=CreateMemoryResourceNotification(0),disk,cache,gpu,reserve,normal,core,pageInputs;
     long idle,kernel,user;
-    public PerformanceMonitor(bool detailed=true){
+    public PerformanceMonitor(bool detailed=true,bool memoryOnly=false){
         if(PdhOpenQueryW(0,0,out query)==0){
             nint Add(string path)=>PdhAddEnglishCounterW(query,path,0,out var counter)==0?counter:0;
-            disk=Add(@"\PhysicalDisk(_Total)\% Idle Time");
+            if(!memoryOnly)disk=Add(@"\PhysicalDisk(_Total)\% Idle Time");
             if(detailed){
-                gpu=Add(@"\GPU Engine(*)\Utilization Percentage");
+                if(!memoryOnly)gpu=Add(@"\GPU Engine(*)\Utilization Percentage");
+                else pageInputs=Add(@"\Memory\Pages Input/sec");
                 cache=Add(@"\Memory\Cache Bytes");
                 reserve=Add(@"\Memory\Standby Cache Reserve Bytes");
                 normal=Add(@"\Memory\Standby Cache Normal Priority Bytes");
@@ -105,8 +106,10 @@ sealed partial class PerformanceMonitor:IDisposable
             return engines.Count==0?null:Math.Clamp(engines.Values.Max(),0,100);
         }finally{Marshal.FreeHGlobal(ptr);}
     }
+    public double? PageInputs {get;private set;}
     public Live Read(int? count=null){
         bool collected=query!=0&&PdhCollectQueryData(query)==0;
+        PageInputs=collected?ValueOf(pageInputs):null;
         var m=new Memory{Length=(uint)Marshal.SizeOf<Memory>()};
         Require(GlobalMemoryStatusEx(ref m),"RAM counters unavailable");
         double? cpu=null;

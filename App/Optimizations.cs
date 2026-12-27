@@ -73,7 +73,32 @@ record StartupRule(string Name,string Path,string[] Args,string[] Publishers,str
         new("Viber",System.IO.Path.Combine(Local,@"Viber\Viber.exe"),[" StartMinimized"," -StartMinimized"],["Viber Media S.a r.l.","Viber Media S.à r.l."],"Skip messenger startup. Incoming call alerts may be delayed."),
         new("Signal",System.IO.Path.Combine(Local,@"Programs\signal-desktop\Signal.exe"),[""," --start-in-tray"],["Signal Messenger, LLC"],"Skip messenger startup. New message alerts may be delayed.")
     ];
-    public static StartupRule? Find(string name)=>Rules.SingleOrDefault(r=>r.Name==name);
+    // The full registration name is retained for backup. No wildcard command matching.
+    public string? PolicyKey {get;init;}
+    static readonly (string Prefix,Environment.SpecialFolder Root,string Exe,string Publisher,string Policy,string Product)[] Browsers=[
+        ("GoogleChromeAutoLaunch_",Environment.SpecialFolder.ProgramFiles,@"Google\Chrome\Application\chrome.exe","Google LLC",@"Google\Chrome","Chrome"),
+        ("MicrosoftEdgeAutoLaunch_",Environment.SpecialFolder.ProgramFilesX86,@"Microsoft\Edge\Application\msedge.exe","Microsoft Corporation",@"Microsoft\Edge","Edge"),
+        ("BraveBrowserAutoLaunch_",Environment.SpecialFolder.ProgramFiles,@"BraveSoftware\Brave-Browser\Application\brave.exe","Brave Software, Inc.",@"BraveSoftware\Brave","Brave")
+    ];
+    public static StartupRule? Find(string name){
+        if(string.IsNullOrEmpty(name))return null;
+        var known=Rules.SingleOrDefault(r=>r.Name==name);
+        if(known!=null)return known;
+        foreach(var browser in Browsers){
+            if(name.Length!=browser.Prefix.Length+32||!name.StartsWith(browser.Prefix,StringComparison.Ordinal)||
+                !name[browser.Prefix.Length..].All(char.IsAsciiHexDigit))continue;
+            string root=Environment.GetFolderPath(browser.Root,Environment.SpecialFolderOption.DoNotVerify);
+            if(!LocalPath(root))return null;
+            return new StartupRule(name,System.IO.Path.Combine(root,browser.Exe),
+                [" --no-startup-window"," --no-startup-window /prefetch:5"],[browser.Publisher],
+                $"Skip {browser.Product} background launch at sign-in. Extensions and alerts may wait. First launch may be slower."){PolicyKey=browser.Policy};
+        }
+        return null;
+    }
+    internal bool Unmanaged(Func<RegistryKey,string,bool> hasPolicies){
+        if(PolicyKey==null)return true;
+        return TryRead(()=>!hasPolicies(Registry.LocalMachine,PolicyKey)&&!hasPolicies(Registry.CurrentUser,PolicyKey),false);
+    }
     public bool Matches(string command)=>Args.Any(s=>Same(command,'"'+Path+'"'+s));
     public bool Accepts(string? signer,Options options,bool undo){
         if(!Publishers.Contains(signer,StringComparer.Ordinal))return false;

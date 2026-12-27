@@ -163,8 +163,13 @@ static class StartupManager
     public static bool Eligible(string name,string command,Options o,bool undo){
         var path=Parse(name,command);
         if(path==null||!Direct(path)||(!undo&&(o.Protected.Concat(o.Games).Any(p=>Same(p,path))||Status(Registry.CurrentUser,"Run",name) is not ("Registered" or "Enabled*"))))return false;
+        var rule=StartupRule.Find(name)!;
+        if(!rule.Unmanaged((root,policy)=>{
+            using var k=root.OpenSubKey(@"Software\Policies\"+policy);
+            return k!=null;
+        }))return false;
         var publisher=Signature.Publisher(path);
-        return StartupRule.Find(name)!.Accepts(publisher,o,undo);
+        return rule.Accepts(publisher,o,undo);
     }
     static string Current(RegistryKey k,string name){
         if(k.GetValue(name,null,RegistryValueOptions.DoNotExpandEnvironmentNames) is not object value)return Missing;

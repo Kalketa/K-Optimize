@@ -16,6 +16,19 @@ No Windows changes are selected on a fresh install. Review each proposed value b
 | Gaming profiles, dashboard | Running → Paused | Avoid periodic K-Optimize dashboard sampling | Low. Charts become unavailable. Exit and AC detection remain active. | Resume on restore or process restart. |
 | Gaming or Gaming + Streaming, power plan | A different existing scheme → built-in High performance GUID if available on AC without battery saver | Some workloads may respond differently under load | Moderate. Higher heat, fan noise and power use are possible. A plan may have been customized outside the app. | Restore the original GUID only while the applied scheme is still current and both exist. |
 | Cleanup only | Selected, rechecked local crash dumps and recognized WER diagnostics older than 30 days → permanently removed | Reclaims the size of disposable files, subject to filesystem allocation | Moderate. Dumps can be important for troubleshooting. | No rollback. A separate deletion confirmation is mandatory. |
+| Reduce dashboard polling | Live dashboard every 2 seconds → every 6 seconds | Fewer dashboard queries and redraws | Low. Brief usage peaks can be missed. | Uncheck in Settings. Does not change game detection or Windows. |
+| Clear app cache | Discard current inventory, memory checks, benchmark comparison and cleanup candidate lists | Releases references to temporary K-Optimize data | Low. Previous temporary results are lost. No guarantee of immediate RAM recovery. | Rescan or repeat measurements. Saved preferences and journals are retained. |
+| Open Windows Disk Cleanup | Launch the system utility with no cleanup flags | Review additional Windows-managed temporary data | No deletion on launch. Confirming deletion in Windows can permanently discard data. | Cancel before deleting. External deletions have no K-Optimize rollback. |
+
+## Browser background startup
+
+Separate current-user rules recognize GoogleChromeAutoLaunch_, MicrosoftEdgeAutoLaunch_ or BraveBrowserAutoLaunch_ followed by exactly 32 hexadecimal characters. Only the exact quoted Program Files executable for Chrome or Brave or Program Files (x86) executable for Edge can match. The only approved arguments are --no-startup-window with or without /prefetch:5. A matching trusted publisher is required. The corresponding browser policy key in machine or user Software/Policies, or an error checking it, blocks the operation. Cloud policy cannot be fully detected. Leave managed devices unchanged.
+
+Risk is low for an explicitly reviewed optional entry. The browser may start more slowly and background alerts or extensions may wait for manual launch. A browser can recreate the entry. No running browser, updater, WebView runtime, browser profile or cache is targeted. Restore writes the exact original string only after identity and policy revalidation. If a browser policy is introduced later, restoration can remain pending. Consult the administrator before making further changes.
+
+## Measurements
+
+RAM check uses [Windows performance information](https://learn.microsoft.com/en-us/windows/win32/api/psapi/ns-psapi-performance_information) and a low-memory notification. Mean and minimum available RAM, low-memory observations and mean page inputs cover the sample window. The other counters and app totals are endpoint snapshots. Incomplete private working sets are excluded. Compare under similar workloads and do not add overlapping counters together.
 
 ## Eligibility and exclusions
 

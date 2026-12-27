@@ -3,23 +3,23 @@ param()
 $ErrorActionPreference='Stop'
 Set-Location -LiteralPath $PSScriptRoot
 Add-Type -AssemblyName System.IO.Compression.FileSystem
-$folder=Join-Path $PSScriptRoot 'Release\K-Optimize\1.3.1'
+$folder=Join-Path $PSScriptRoot 'Release\K-Optimize\1.4.0'
 $exe=Join-Path $folder 'K-Optimize.exe'
 $expected=(Get-Content -LiteralPath (Join-Path $folder 'SHA256.txt') -Raw).Split(' ')[0]
 if ($expected -notmatch '^[A-Fa-f0-9]{64}$') {throw 'Build the portable binary first.'}
 $docs='README.md','SAFETY.md','OPTIMIZATIONS.md','CHANGELOG.md','TEST_REPORT.md','LICENSE','DOTNET-LICENSE.txt','THIRD-PARTY-NOTICES.txt'
 Copy-Item -LiteralPath $docs -Destination $folder
-$images=Get-Item -LiteralPath 'docs/banner.svg','docs/dashboard.png','docs/gaming.png','docs/profiles.png'
+$images=Get-Item -LiteralPath 'docs/banner.svg','docs/dashboard.png','docs/gaming.png','docs/profiles.png','docs/cleanup.png'
 $gallery=Join-Path $folder 'docs'
 New-Item -Path $gallery -ItemType Directory -Force | Out-Null
 Copy-Item -LiteralPath $images.FullName -Destination $gallery
 Copy-Item -LiteralPath 'SECURITY.md','CONTRIBUTING.md' -Destination $folder
 $files=Get-ChildItem App,Tests -File | Where-Object Extension -In '.cs','.xaml','.csproj','.ico','.manifest'
 $files+=Get-Item -LiteralPath ($docs+@('Build.ps1','Package.ps1','.gitignore','.gitattributes','SECURITY.md','CONTRIBUTING.md'))
-$files+=Get-Item -LiteralPath 'docs/banner.svg','docs/dashboard.png','docs/gaming.png','docs/profiles.png','.github/ISSUE_TEMPLATE/test-report.yml'
+$files+=Get-Item -LiteralPath 'docs/banner.svg','docs/dashboard.png','docs/gaming.png','docs/profiles.png','docs/cleanup.png','.github/ISSUE_TEMPLATE/test-report.yml'
 $release=Join-Path $PSScriptRoot 'Release'
-$sourceZip=Join-Path $release 'K-Optimize-1.3.1-source.zip'
-$portableZip=Join-Path $release 'K-Optimize-1.3.1-win-x64.zip'
+$sourceZip=Join-Path $release 'K-Optimize-1.4.0-source.zip'
+$portableZip=Join-Path $release 'K-Optimize-1.4.0-win-x64.zip'
 function Write-ProjectArchive {
     param([string]$Path,[object[]]$Items,[string]$Root)
     $tmp=Join-Path $release ([IO.Path]::GetRandomFileName())
@@ -34,7 +34,7 @@ function Write-ProjectArchive {
     try{
         if ($review.Entries.Count -ne $Items.Length) {throw 'Invalid entry count.'}
         if ($Path -eq $portableZip){
-            $entry=$review.GetEntry('1.3.1/K-Optimize.exe')
+            $entry=$review.GetEntry('1.4.0/K-Optimize.exe')
             $stream=$entry.Open()
             try{if((Get-FileHash -InputStream $stream -Algorithm SHA256).Hash -ne $expected){throw 'Executable checksum mismatch.'}}
             finally{$stream.Dispose()}

@@ -344,6 +344,75 @@ class TestSuite
             var text=Compatibility.Report(null,inventory,true,100);
             Check(!text.Contains("PRIVATE")&&!text.Contains(app.Path)&&!text.Contains(sampleRow.Publisher)&&text.Contains("partial"));
         });
+        Test("Commit page conversion and invalid input",()=>{
+            Check(CommitSample.FromPages(3,10,4096)==new CommitSample(12288,40960));
+            Check(CommitSample.FromPages(5,4,4096)==null&&CommitSample.FromPages(2,3,0)==null&&CommitSample.FromPages(0,0,4096)==null);
+        });
+        var ramRow=app with{Private=512,Ram=1024};
+        var ramData=new RamResult(DateTimeOffset.Now,new(null,1024,512,null,null,null,null,1,null),512,500,0,0,null,null,[],0);
+        Test("Private RAM aggregation never infers missing counters",()=>{
+            var rows=RamResult.Group([ramRow,ramRow with{Id=6,Private=null},ramRow with{Id=8,Path=other,Private=2048}],null);
+            Check(rows.Count==0);
+            Check(RamResult.Group([ramRow with{Path=""}],null).Count==0);
+        });
+        Test("Private RAM deltas compare applications by path",()=>{
+            var old=ramData with{Apps=RamResult.Group([ramRow,ramRow with{Id=6}],null)};
+            var current=RamResult.Group([ramRow with{Id=12,Path=app.Path.ToUpperInvariant()},ramRow with{Path=other}],old);
+            Check(current.Single(a=>Same(a.Path,app.Path)).Change==-512&&current.Single(a=>a.Path==other).Change==null);
+        });
+        Test("Memory pressure requires a real signal",()=>{
+            Check(ramData.Pressure.Contains("unavailable"));
+            Check((ramData with{Signals=9}).Pressure.Contains("No low-memory"));
+            Check((ramData with{Signals=9,LowSignals=3}).Pressure.Contains("3 of 9"));
+        });
+        Test("Cancelled RAM check does not start collection",()=>{
+            int calls=0;
+            Throws(()=>RamResult.Take(null,new(_=>calls++,_=>calls++),new CancellationToken(true)));
+            Check(calls==0);
+        });
+        Test("Discarding comparisons drops both readings",()=>{
+            var m=new Comparison();Reading a=new(DateTimeOffset.Now,new(5,1,1,1,1,1,1),[],1);
+            m.Record(true,a);m.Record(false,a);m.Clear();Check(m.A==null&&m.B==null);
+        });
+        Test("Sampling stops when idle and never delays game checks",()=>{
+            Check(MainWindow.PollSeconds(false,false,false)==0&&MainWindow.PollSeconds(false,true,true)==2);
+            Check(MainWindow.PollSeconds(true,true,false)==6&&MainWindow.PollSeconds(true,true,true)==2&&MainWindow.PollSeconds(true,false,false)==2);
+        });
+        Test("Reduced polling preference round trip",()=>{
+            var folder=Path.Combine(Sandbox,"polling");
+            BackupManager b=new(folder);Check(!b.LoadOptions().SlowDashboard);
+            b.SaveOptions(new(){SlowDashboard=true});Check(b.LoadOptions().SlowDashboard);
+        });
+        string suffix=new string('A',32);
+        Test("Browser registration requires exact suffix, executable, arguments and signer",()=>{
+            foreach(var prefix in new[]{"GoogleChrome","MicrosoftEdge","BraveBrowser"}){
+                string n=prefix+"AutoLaunch_"+suffix;
+                var rule=StartupRule.Find(n)!;
+                var cmd="\""+rule.Path+"\" --no-startup-window";
+                Check(rule.Matches(cmd)&&rule.Matches(cmd+" /prefetch:5")&&!rule.Matches(cmd+" --update"));
+                Check(!rule.Matches("\""+app.Path+"\" --no-startup-window")&&!rule.Matches("\""+rule.Path+"\""));
+                Check(!rule.Accepts("Other publisher",new(),false)&&!rule.Accepts(rule.Publishers[0],new(){Protected=[rule.Path]},false));
+                Check(!StartupManager.AllowedName(n+"a")&&!StartupManager.AllowedName(n[..^1]+"z")&&!StartupManager.AllowedName(n[..^1]));
+                Check(!StartupManager.AllowedName(prefix+"Update_"+suffix));
+            }
+        });
+        Test("Browser policies and unreadable policy state block changes",()=>{
+            var rule=StartupRule.Find("MicrosoftEdgeAutoLaunch_"+suffix)!;
+            Check(rule.Unmanaged((_,_)=>false)&&!rule.Unmanaged((_,_)=>true)&&!rule.Unmanaged((_,_)=>throw new UnauthorizedAccessException()));
+        });
+        Test("Case variant duplicate startup approvals rejected",()=>{
+            string key="GoogleChromeAutoLaunch_";
+            Throws(()=>new Options{Startup=[key+suffix,key+suffix.ToLowerInvariant()]}.Validate());
+        });
+        Test("Browser startup dry run and exact rollback",()=>{
+            string name="GoogleChromeAutoLaunch_"+suffix;
+            Target tg=new(Kind.Startup,name);
+            string cmd="\""+StartupRule.Find(name)!.Path+"\" --no-startup-window /prefetch:5";
+            var s=Batch(tg);s.Changes[0]=s.Changes[0] with{Before=cmd};
+            Model m=new();m.Values[tg]=cmd;m.Engine.Execute(s,true,default);
+            Check(m.Writes==0);m.Engine.Execute(s,false,default);Check(m.Values[tg]==StartupManager.Missing);
+            m.Restore(s);Check(!s.Pending&&m.Values[tg]==cmd);
+        });
         if(args.Contains("--read-only"))ReadOnly(args.Contains("--screenshots"));
         Console.WriteLine($"{passed} passed, {failed} failed");return failed>0?1:0;
     }
@@ -394,6 +463,25 @@ class TestSuite
         Reading? first=null,second=null;
         Test("Live ten-second measurement",()=>first=ReadSample());
         Test("Live follow-up measurement",()=>{second=ReadSample();Check(second.Completed>first!.Completed);});
+        RamResult? memory=null;
+        Test("Ten physical memory samples plus native commit data",()=>{
+            List<Step> steps=[];
+            memory=RamResult.Take(null,new(steps.Add,_=>{}),default);
+            Check(steps.Last().Done==11&&steps.Last().Total==11);
+            Check(memory.Commit is {Limit:>0,Used:>0}&&memory.Commit.Limit>=memory.Commit.Used);
+            Check(memory.Lowest<=memory.Available&&memory.Available<=memory.Last.Total&&memory.Apps.Count>0);
+            Console.WriteLine($"RAM readings {memory.Signals} · Page inputs available {memory.PageInputs.HasValue}");
+        });
+        Test("Second memory measurement preserves the baseline and compares exact paths",()=>{
+            var initial=memory!.Time;
+            var next=RamResult.Take(memory,progress,default);
+            Check(next.Time>initial&&memory.Time==initial&&memory.Apps.All(a=>a.Change==null));
+            Check(next.Apps.Any(a=>a.Change.HasValue));
+            foreach(var row in next.Apps){
+                var old=memory.Apps.SingleOrDefault(x=>Same(x.Path,row.Path));
+                Check(row.Change==row.Bytes-old?.Bytes);
+            }
+        });
         Test("Offscreen WPF eight pages",()=>{
             var app=new Application();
             var view=new MainWindow(Sandbox,false);
@@ -417,6 +505,13 @@ class TestSuite
                 var bitmap=new RenderTargetBitmap(794,568,96,96,PixelFormats.Pbgra32);
                 bitmap.Render(surface);PngBitmapEncoder encoder=new();encoder.Frames.Add(BitmapFrame.Create(bitmap));
                 using var output=File.Create(Path.Combine(dir,"page8.png"));encoder.Save(output);
+            });
+            Test("RAM page renders and cached reports can be discarded",()=>{
+                var surface=view.RenderRam(memory!);
+                var bitmap=new RenderTargetBitmap(794,568,96,96,PixelFormats.Pbgra32);
+                bitmap.Render(surface);PngBitmapEncoder encoder=new();encoder.Frames.Add(BitmapFrame.Create(bitmap));
+                using var output=File.Create(Path.Combine(dir,"page10.png"));encoder.Save(output);
+                Check(view.HasReports);view.DiscardReports();Check(!view.HasReports);
             });
             Test("Missing optional counters and adapters render offscreen",()=>{
                 var reduced=snapshot! with{Gpu=null,Disk=null,Low=null,Standby=null,Cached=null};
